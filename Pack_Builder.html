@@ -2311,7 +2311,7 @@ $('#custCard').addEventListener('input',function(e){var t=e.target,d=t.dataset;
 $('#custCard').addEventListener('change',function(e){var t=e.target,d=t.dataset;
   if(d.cs){var p=d.cs.split('|'),o=custRef(p[0]);if(!o)return;
     if(p[1]==='layout'){setLayout(o,t.value);markDirty();renderCustom();e.stopPropagation();return;}
-    o[p[1]]=t.value;if(p[1]==='type'){var old=o.head||[];if(t.value==='tiles'){o.head=['Label','Value','Target','Note','Colour','Lower is better','Previous'];o.rows=(o.rows||[]).map(function(r){return [r[0],r[1],'','','',''];});}
+    o[p[1]]=t.value;if(p[1]==='bgType'){var bw=t.closest('.bgctl');if(bw)bw.dataset.mode=t.value;}if(p[1]==='type'){var old=o.head||[];if(t.value==='tiles'){o.head=['Label','Value','Target','Note','Colour','Lower is better','Previous'];o.rows=(o.rows||[]).map(function(r){return [r[0],r[1],'','','',''];});}
       else if(t.value==='stacked'){if(old.length<3){o.head=['Name','Part 1','Part 2','Part 3','Note'];o.rows=(o.rows||[]).map(function(r){return [r[0]||'',r[1]||'','','',''];});}}
       else if(X.isKG(t.value)){if(!(old.length>=4&&/lower|better/i.test(old[1]||''))){o.head=KG_HEAD.slice();o.rows=[['','','','','',''],['','','','','',''],['','','','','','']];}}
       else if(t.value==='photos'){o.pn=o.pn||3;o.photos=o.photos||[];}
