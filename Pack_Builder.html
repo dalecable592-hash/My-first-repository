@@ -44,6 +44,8 @@ button.pill{border:0;font-family:inherit;line-height:inherit}
 .brandrow{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}.bc{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}.bc input[type=color]{width:64px;height:34px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
 .brandsw{display:flex;gap:4px;align-items:center;margin:6px 0 2px}.brandsw span{width:22px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.08)}.brandsw em{font-size:11.5px;color:#9a6200;margin-left:6px;font-style:normal}
 .in.autofill{box-shadow:0 0 0 3px color-mix(in srgb,var(--ba,#3aaa35) 35%,transparent);transition:box-shadow .3s}
+.in.chkbad{border-color:#d9891a;box-shadow:0 0 0 2px rgba(217,137,26,.18)}
+.chk{display:block;font-size:10.5px;line-height:1.25;color:#9a6200;margin-top:2px;font-style:normal;white-space:normal;max-width:180px}
 .was{display:block;font-size:10.5px;line-height:1.2;color:#8a87a0;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-style:normal}
 #chgBody{display:grid;gap:14px;margin-top:6px}
 .chg-sum{display:flex;flex-wrap:wrap;gap:8px}
@@ -2625,6 +2627,37 @@ function chgHint(inp){var q=inp.dataset.cg.split('|'),j=+q.pop(),r=+q.pop(),ref=
 function chgHints(){$$('#csList input[data-cg]').forEach(chgHint);}
 /* tiles / executive summary: typing this week's Value fills Previous with last week's Value, so the tile's change works itself out.
    A Previous typed by hand is never overwritten; putting the Value back restores Previous. */
+/* ---------- sense checks: likely typos in typed numbers ----------
+   A number is compared with the other numbers for the same KPI (same column in charts and tables, same row in KPI tables and
+   KPI-row tables, Value / Target / Previous on tiles) and with last week's value in the same box. */
+var CHK_TEXT=/^(note|notes|colour|color|lower is better|group|owner|status|comment|comments|detail|details|description)$/;
+function chkMed(a){var b=a.slice().sort(function(x,y){return x-y;}),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2;}
+function chkData(o,r,j,ref){if(!o||j<1)return '';var ty=o.type||'column';if(['text','texttable','flow','actions','photos','agenda','divider'].indexOf(ty)>-1)return '';
+  var H=o.head||[],row=(o.rows||[])[r];if(!row)return '';var hk=chgK(H[j]),lab=chgK(row[0]);if(CHK_TEXT.test(hk)||/^lower is better$/.test(lab))return '';
+  var sv=chgN(row[j]);if(!sv)return '';var peers=[];
+  if(ty==='tiles'||ty==='exec'){var NH=['value','target','previous'];if(NH.indexOf(hk)<0)return '';peers=NH.map(function(h){return H.map(chgK).indexOf(h);}).filter(function(k){return k>0&&k!==j;}).map(function(k){return row[k];});}
+  else if(X.isKG(ty)){if(j<2)return '';var isT=function(k){return /target\s*$/i.test(String(H[k]||''))||(o.fixed&&k===2);},me=isT(j);
+    peers=H.map(function(h,k){return k;}).filter(function(k){return k>=2&&k!==j&&isT(k)===me;}).map(function(k){return row[k];});}
+  else if(ty==='table'&&X.tblKpiRows(H))peers=row.filter(function(x,k){return k>=1&&k!==j&&!CHK_TEXT.test(chgK(H[k]));});
+  else{if(/^target$/.test(lab))return '';peers=(o.rows||[]).filter(function(rr,k){return k!==r&&rr&&!/^(target|lower is better)$/i.test(chgN(rr[0]));}).map(function(rr){return rr[j];});}
+  peers=peers.map(chgN).filter(Boolean);var n=X.pn(sv),pp=peers.filter(function(x){return X.pn(x)!=null;}),np=pp.map(X.pn);
+  if(n==null){if(/^(-|—|–|n\/a|na|tbc|tbd|nil)$/i.test(sv))return '';return np.length>=2&&np.length>=peers.length*0.6?'Not a number. Check for a typo':'';}
+  var pc=/%/.test(sv),share=pp.length?pp.filter(function(x){return /%/.test(x);}).length/pp.length:null;
+  if(pp.length>=2){var typ=chkMed(np.map(Math.abs));
+    if(share>=0.6&&!pc){if(Math.abs(n)<=1.5&&typ>1.5)return 'Looks like a decimal: did you mean '+(+(n*100).toFixed(2))+'%?';return 'No % sign, but the others have one';}
+    if(share<=0.2&&pc)return 'Has a % sign, but the others don\u2019t';}
+  if(pc&&n>100&&np.length&&Math.max.apply(null,np)<=100)return 'Over 100%. Check it';
+  if(np.length>=2){var m=chkMed(np.map(Math.abs));if(m>0&&n!==0){var ra=Math.abs(n)/m;if(ra>=5||ra<=0.2)return (ra>=5?'About '+Math.round(ra)+'\u00d7':'About 1/'+Math.round(1/ra)+' of')+' the others (usually around '+(pp.filter(function(x){return /\u00a3/.test(x);}).length>=pp.length*0.6?'\u00a3':'')+(+m.toPrecision(3)).toLocaleString('en-GB')+(share>=0.6?'%':'')+')';}}
+  var B=chgBase();if(B.b&&ref){var bv=chgCell(o,chgFind(B.b.custom,ref),r,j),bn=X.pn(bv);if(bn&&n){var rb=Math.abs(n/bn);if(rb>=5||rb<=0.2)return 'Was '+chgN(bv)+' last week. Check this one';}}
+  return '';}
+function chkMark(inp){var q=inp.dataset.cg.split('|'),j=+q.pop(),r=+q.pop(),ref=q.join('|');var old=inp.parentNode.querySelector('.chk');if(old)old.parentNode.removeChild(old);inp.classList.remove('chkbad');
+  if(r<0)return;var msg=chkData(chgFind(store.custom,ref),r,j,ref);if(!msg)return;inp.classList.add('chkbad');var w=document.createElement('i');w.className='chk';w.textContent='\u26a0 '+msg;w.title=msg;inp.parentNode.appendChild(w);}
+function chkSlide(ref){$$('#csList [data-cg^="'+ref+'|"]').forEach(chkMark);}
+function chkAll(){$$('#csList [data-cg]').forEach(chkMark);}
+/* every check in the pack, for "What's changed" */
+function chkList(){var out=[];(store.custom||[]).forEach(function(c){if(!c||(store.meta.exclude||{})['c:'+c.id])return;var units=X.multi(c)?(c.panels||[]).map(function(pn,i){return {ref:c.id+'~'+i,o:pn};}):[{ref:c.id,o:c}];
+    units.forEach(function(u){if(!u.o)return;(u.o.rows||[]).forEach(function(row,r){for(var j=1;j<(u.o.head||[]).length;j++){var m=chkData(u.o,r,j,u.ref);if(m)out.push({id:c.id,slide:c.title||'Custom slide',where:chgN(row[0])+(chgN((u.o.head||[])[j])?' \u00b7 '+chgN(u.o.head[j]):''),v:chgN(row[j]),m:m});}});});});
+  return out;}
 function chgPrevCols(o){var H=(o&&o.head||[]).map(chgK);return {v:H.indexOf('value'),p:H.indexOf('previous')};}
 function chgRowKey(o,r){return chgK(((o.rows||[])[r]||[])[0]);}
 /* a Previous typed by hand is "yours" for this pack date (o.prevSet), so it is never auto-filled; clearing it hands it back */
@@ -2642,7 +2675,7 @@ function chgPrev(inp,typed){var q=inp.dataset.cg.split('|'),j=+q.pop(),r=+q.pop(
   pi.value=want;pi.dispatchEvent(new Event('input',{bubbles:true}));pi.classList.add('autofill');setTimeout(function(){pi.classList.remove('autofill');},1200);}
 function chgPrevNotes(){$$('#csList input[data-cg]').forEach(function(inp){var q=inp.dataset.cg.split('|'),j=+q.pop(),r=+q.pop(),ref=q.join('|');if(r<0)return;var o=chgFind(store.custom,ref);
   if(!o||(o.type!=='tiles'&&o.type!=='exec'))return;if(j===chgPrevCols(o).p)chgPrevNote(ref,o,r,j);});}
-document.addEventListener('input',function(e){var t=e.target,typed=e.isTrusted;if(t&&t.dataset&&t.dataset.cg)setTimeout(function(){chgHint(t);chgPrev(t,typed);},0);},true);
+document.addEventListener('input',function(e){var t=e.target,typed=e.isTrusted;if(t&&t.dataset&&t.dataset.cg)setTimeout(function(){chgHint(t);chgPrev(t,typed);var q=t.dataset.cg.split('|');q.pop();q.pop();chkSlide(q.join('|'));},0);},true);
 /* headline numbers per slide: the latest value for KPI tables/cards and line/column charts, each value for the rest */
 var CHG_RANK={g:2,a:1,r:0},CHG_WORD={g:'On target',a:'Close',r:'Below'};
 function chgItems(o,title,am){var t=o.type||'column',out=[];if(!o.rows&&!X.isKG(t))return out;
@@ -2662,10 +2695,11 @@ function chgItems(o,title,am){var t=o.type||'column',out=[];if(!o.rows&&!X.isKG(
 function chgUnits(c){var L=[];if(X.multi(c))(c.panels||[]).forEach(function(pn,i){if(pn)L.push({ref:c.id+'~'+i,o:pn});});else L.push({ref:c.id,o:c});return L;}
 function chgDelta(a,b){var pct=/%/.test(a.raw)&&/%/.test(b.raw),d=b.v-a.v;if(pct)return {txt:(d>0?'▲ ':'▼ ')+Math.abs(d).toFixed(Math.abs(d)<10?1:0)+' pts',size:Math.abs(d)/Math.max(1,Math.abs(a.v))*100};
   var rel=a.v?d/Math.abs(a.v)*100:null;return {txt:(d>0?'▲ ':'▼ ')+(rel==null?X.cf({},Math.abs(d)):Math.abs(rel).toFixed(Math.abs(rel)<10?1:0)+'%'),size:rel==null?100:Math.abs(rel)};}
-function renderChanges(){var box=document.getElementById('chgBody');if(!box)return;var B=chgBase(),M=store.meta,am=X.num(M.amber);
+function renderChanges(){var box=document.getElementById('chgBody');if(!box)return;var B=chgBase(),M=store.meta,am=X.num(M.amber),CK=chkList();
   var since=$('#chgSince');if(since)since.textContent=B.since==='pack'?'Compared with the pack for '+X.long(B.b.date)+'.':'Compared with this file as it was when you opened it. Change the pack date to the new week and it will compare with last week from then on.';
   var cur=(store.custom||[]).filter(function(c){return c&&!(store.meta.exclude||{})['c:'+c.id];}),base=B.b?B.b.custom||[]:[];
-  if(!B.b||!base.length){box.innerHTML='<p class="chg-none">Nothing to compare yet. Once this pack has been saved, the next time it is opened this shows what changed since then.</p>';return;}
+  var ckH=CK.length?'<div class="chg-sec chg-chk"><h3>Things to check ('+CK.length+')</h3><ul>'+CK.slice(0,12).map(function(z){return '<li><span class="chg-st a">\u26a0</span><b>'+esc(z.where)+'</b><span class="sl">'+esc(z.slide)+'</span><span>'+esc(z.v)+'</span><span class="sl">'+esc(z.m)+'</span><button type="button" data-chggo="'+esc(z.id)+'">Go to slide</button></li>';}).join('')+(CK.length>12?'<li class="sl">and '+(CK.length-12)+' more</li>':'')+'</ul></div>':'';
+  if(!B.b||!base.length){box.innerHTML=ckH+'<p class="chg-none">Nothing to compare yet. Once this pack has been saved, the next time it is opened this shows what changed since then.</p>';return;}
   var st=[],mv=[],same=[],added=[],e=esc;
   cur.forEach(function(c){var bc=chgFind(base,c.id),title=c.title||'Custom slide';if(!bc){added.push({id:c.id,t:title});return;}
     var units=chgUnits(c),allSame=true,hasNum=false;
@@ -2680,7 +2714,7 @@ function renderChanges(){var box=document.getElementById('chgBody');if(!box)retu
   var newA=A1.filter(function(a){return f(a,'action')&&!byAct[chgK(f(a,'action'))];}),closedA=A1.filter(function(a){var b=byAct[chgK(f(a,'action'))];return b&&/clos|done|complete/i.test(f(a,'status'))&&!/clos|done|complete/i.test(f(b,'status'));});
   mv.sort(function(a,b){return b.d.size-a.d.size;});var worse=st.filter(function(z){return z.worse;}),better=st.filter(function(z){return !z.worse;});
   var go=function(id){return '<button type="button" data-chggo="'+e(id)+'">Go to slide</button>';},pill=function(g){return '<span class="chg-st '+g+'">'+CHG_WORD[g]+'</span>';};
-  var h='<div class="chg-sum">'+(worse.length?'<span class="bad">'+worse.length+' got worse</span>':'')+(better.length?'<span class="good">'+better.length+' improved</span>':'')+
+  var h=ckH+'<div class="chg-sum">'+(CK.length?'<span class="warn">'+CK.length+' thing'+(CK.length===1?'':'s')+' to check</span>':'')+(worse.length?'<span class="bad">'+worse.length+' got worse</span>':'')+(better.length?'<span class="good">'+better.length+' improved</span>':'')+
     '<span>'+mv.length+' number'+(mv.length===1?'':'s')+' changed</span>'+(same.length?'<span class="warn">'+same.length+' slide'+(same.length===1?'':'s')+' not updated yet</span>':'')+
     (newA.length?'<span>'+newA.length+' new action'+(newA.length===1?'':'s')+'</span>':'')+(closedA.length?'<span class="good">'+closedA.length+' action'+(closedA.length===1?'':'s')+' closed</span>':'')+'</div>';
   var stLi=function(z){return '<li><b>'+e(z.x.label)+'</b><span class="sl">'+e(z.x.slide)+'</span>'+pill(z.y.st)+'<span class="ar">→</span>'+pill(z.x.st)+'<span class="sl">'+e(z.y.raw)+' → '+e(z.x.raw)+'</span>'+go(z.x.id)+'</li>';};
@@ -2692,16 +2726,16 @@ function renderChanges(){var box=document.getElementById('chgBody');if(!box)retu
   if(same.length)h+='<div class="chg-sec"><h3>Still showing last week\u2019s numbers</h3><ul>'+same.map(function(z){return '<li><b>'+e(z.t)+'</b>'+go(z.id)+'</li>';}).join('')+'</ul></div>';
   if(newA.length||closedA.length)h+='<div class="chg-sec"><h3>Actions</h3><ul>'+newA.map(function(a){return '<li><span class="chg-st a">New</span><b>'+e(f(a,'action'))+'</b>'+(f(a,'owner')?'<span class="sl">'+e(f(a,'owner'))+'</span>':'')+'</li>';}).join('')+closedA.map(function(a){return '<li><span class="chg-st g">Closed</span><b>'+e(f(a,'action'))+'</b></li>';}).join('')+'</ul></div>';
   if(added.length)h+='<div class="chg-sec"><h3>New slides</h3><ul>'+added.map(function(z){return '<li><b>'+e(z.t)+'</b>'+go(z.id)+'</li>';}).join('')+'</ul></div>';
-  if(!st.length&&!mv.length&&!same.length&&!newA.length&&!closedA.length&&!added.length)h+='<p class="chg-none">No changes yet.</p>';
+  if(!CK.length&&!st.length&&!mv.length&&!same.length&&!newA.length&&!closedA.length&&!added.length)h+='<p class="chg-none">No changes yet.</p>';
   box.innerHTML=h;}
 function chgSoon(){clearTimeout(CHG.t);CHG.t=setTimeout(function(){renderChanges();},250);}
 document.addEventListener('change',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.meta==='period'){store.meta.period=t.value;applyPeriod();renderCustom();markDirty();
   toast(t.value?'Change labels now read '+(t.value==='week'?'WoW / last week':'MoM / last month')+' on every slide':'Each slide uses its own change label');}});
 document.addEventListener('input',function(e){var t=e.target;if(t&&t.dataset&&(t.dataset.meta==='brandDark'||t.dataset.meta==='brandAccent')){store.meta[t.dataset.meta]=t.value;applyTheme();clearTimeout(applyTheme.t);applyTheme.t=setTimeout(function(){renderCustom();markDirty();},250);}});
 document.getElementById('brandReset').addEventListener('click',function(){delete store.meta.brandDark;delete store.meta.brandAccent;$$('[data-meta=brandDark]').forEach(function(i){i.value='#1e1b3a';});$$('[data-meta=brandAccent]').forEach(function(i){i.value='#3aaa35';});applyTheme();renderCustom();markDirty();toast('Colours reset');});
-var renderCustom0=renderCustom;renderCustom=function(){var r=renderCustom0.apply(this,arguments);chgHints();chgPrevNotes();chgSoon();return r;};
+var renderCustom0=renderCustom;renderCustom=function(){var r=renderCustom0.apply(this,arguments);chgHints();chgPrevNotes();chkAll();chgSoon();return r;};
 var impApply0=impApply;impApply=function(){var r=impApply0.apply(this,arguments);applyTheme();renderCustom();CHG.opened=chgSnap();chgHints();renderChanges();return r;};
-setTimeout(function(){applyTheme();if(store.meta.brandDark||store.meta.brandAccent)renderCustom();CHG.opened=chgSnap();chgHints();chgPrevNotes();renderChanges();},0);
+setTimeout(function(){applyTheme();if(store.meta.brandDark||store.meta.brandAccent)renderCustom();CHG.opened=chgSnap();chgHints();chgPrevNotes();chkAll();renderChanges();},0);
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-chggo]');if(!b)return;goSection('cs-'+b.dataset.chggo);});
 document.addEventListener('change',function(e){if(e.target&&e.target.dataset&&e.target.dataset.meta==='date')setTimeout(function(){chgDateChanged();chgHints();renderChanges();},0);});
 window.addEventListener('beforeprint',function(){$$('#stage .slide').forEach(function(s){if(!s.dataset.fitted)fitSlide(s);});});
