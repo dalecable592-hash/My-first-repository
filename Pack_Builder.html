@@ -28,7 +28,7 @@ input,select,textarea{font:inherit;color:var(--ink)}
 .secnav button:hover{border-color:var(--p-line);background:var(--p-soft)}
 .secnav button.on{background:var(--p);border-color:var(--p);color:#fff}
 .secnav button.ex{color:var(--muted);text-decoration:line-through}
-.card{scroll-margin-top:118px}
+.card,[id^="cs-"]{scroll-margin-top:118px}
 .card.flash{animation:cardFlash 1.4s ease}
 @keyframes cardFlash{0%,100%{box-shadow:0 1px 2px rgba(30,27,58,.04),0 10px 28px rgba(30,27,58,.05)}25%{box-shadow:0 0 0 3px rgba(58,170,53,.45),0 10px 28px rgba(30,27,58,.08)}}
 .brand{display:flex;align-items:baseline;gap:12px}
@@ -40,7 +40,22 @@ input,select,textarea{font:inherit;color:var(--ink)}
 .pill{font-size:12px;font-weight:500;padding:4px 11px;border-radius:99px;background:var(--p-soft);color:var(--p);white-space:nowrap}
 .pill.warn{background:#fdf1dc;color:#9a6200}
 .pill.ok{background:#e3f5ea;color:#16703f}
-button.pill{border:0;font-family:inherit;line-height:inherit}button.pill.ok:hover{background:#cdeed8}
+button.pill{border:0;font-family:inherit;line-height:inherit}
+.was{display:block;font-size:10.5px;line-height:1.2;color:#8a87a0;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-style:normal}
+#chgBody{display:grid;gap:14px;margin-top:6px}
+.chg-sum{display:flex;flex-wrap:wrap;gap:8px}
+.chg-sum span{font-size:12.5px;font-weight:600;padding:4px 11px;border-radius:99px;background:var(--p-soft);color:var(--p-ink)}
+.chg-sum span.bad{background:#fbe7e7;color:#b3261e}.chg-sum span.good{background:#e3f5ea;color:#16703f}.chg-sum span.warn{background:#fdf1dc;color:#9a6200}
+.chg-sec h3{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--ink)}
+.chg-sec ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.chg-sec li{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:13.5px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+.chg-sec li .sl{color:var(--muted);font-size:12px}
+.chg-sec li .ar{font-weight:700}
+.chg-st{font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:99px}
+.chg-st.g{background:#e3f5ea;color:#16703f}.chg-st.a{background:#fdf1dc;color:#9a6200}.chg-st.r{background:#fbe7e7;color:#b3261e}
+.chg-sec li button{margin-left:auto;font-size:12px;border:0;background:none;color:var(--p2);text-decoration:underline;padding:0;cursor:pointer}
+.chg-none{color:var(--muted);font-size:13.5px;margin:0}
+.chg-more summary{cursor:pointer;font-size:13px;color:var(--p2);margin:6px 0 4px;text-decoration:underline}button.pill.ok:hover{background:#cdeed8}
 .wrap{max-width:1180px;margin:0 auto;padding:30px 24px 60px;display:grid;gap:18px}
 .intro h1{font-family:var(--serif);font-weight:400;font-size:clamp(30px,4vw,42px);margin:0;color:var(--p-ink);letter-spacing:-.01em}
 .intro p{margin:4px 0 0;color:var(--muted)}
@@ -843,7 +858,7 @@ tr.tgo td{background:#f6f7f4}tr.tgo input.in{font-size:12px;padding:4px 6px}
     </div>
   </header>
   <nav class="secnav" id="secnav" aria-label="Jump to section">
-    <button data-go="packCard">Pack</button><button data-go="custCard">Slides</button><button data-go="actionCard">Action log</button>
+    <button data-go="packCard">Pack</button><button data-go="custCard">Slides</button><button data-go="actionCard">Action log</button><button data-go="chgCard">What's changed</button>
   </nav>
   <main class="wrap">
     <div class="intro"><h1>Build your pack</h1><p>Fill in the pack details, add your slides, then save a new file and present it.</p></div>
@@ -893,6 +908,10 @@ tr.tgo td{background:#f6f7f4}tr.tgo input.in{font-size:12px;padding:4px 6px}
     <section class="card" id="actionCard" data-key="actions">
       <div class="head-row"><div><h2>Action log</h2><p class="hint">Open actions with owner, status and update. The Action Log slide appears once you add an action. Closed ones show in green; remove a row once it's been reported closed.</p></div><div class="hr-right"><label class="exl"><input type="checkbox" data-ex="actions"> Exclude slide</label><span class="check off" id="chk-actions">Not filled in</span></div></div>
       <div id="acolBox" class="acolbox"></div><div class="wtbl-wrap" style="max-height:none"><table class="wtbl" id="g-actions"></table></div><button type="button" class="morewk" data-add="actions" id="ga-actions"></button>
+    </section>
+    <section class="card" id="chgCard">
+      <div class="head-row"><div><h2>What's changed</h2><p class="hint" id="chgSince">Compared with last week's pack.</p></div></div>
+      <div id="chgBody"></div>
     </section>
   </main>
 </section>
@@ -1776,7 +1795,7 @@ var X=LWX,N=X.num;
 var store;
 try{store=JSON.parse($('#lw-data').textContent);}catch(e){store={};}
 function normStore(){store.meta=Object.assign({client:'',pack:'WBR',date:'',preparedBy:'',sendTo:'',amber:5},store.meta||{});
-Object.keys(store).forEach(function(k){if(['meta','actions','custom','tpls'].indexOf(k)<0)delete store[k];});
+Object.keys(store).forEach(function(k){if(['meta','actions','custom','tpls','prev'].indexOf(k)<0)delete store[k];});
 store.actions=store.actions||[];store.custom=store.custom||[];store.tpls=store.tpls||[];
   var T7=['Label','Value','Target','Note','Colour','Lower is better','Previous'];(store.custom||[]).concat((store.tpls||[]).map(function(t){return t&&t.c;})).forEach(function(c){if(!c)return;[c].concat(c.panels||[]).forEach(function(o){if(o&&(o.type==='tiles'||o.type==='exec')&&Array.isArray(o.head)&&o.head.length>=4)while(o.head.length<7)o.head.push(T7[o.head.length]);});});}
 normStore();
@@ -1990,7 +2009,7 @@ function updateStatus(){var el=$('#status');if(dirty){el.textContent='Unsaved ch
   else if(store.meta.savedAt){var d=new Date(store.meta.savedAt);el.textContent='File saved '+d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);el.className='pill ok';}
   else{el.textContent='Not saved yet';el.className='pill';}}
 var dirtySince=0,nudgeSnooze=0,NUDGE_MS=10*60*1000;
-function markDirty(){if(!dirty||!dirtySince)dirtySince=Date.now();dirty=true;updateStatus();}
+function markDirty(){if(!dirty||!dirtySince)dirtySince=Date.now();dirty=true;updateStatus();if(typeof chgSoon==='function')chgSoon();}
 setInterval(function(){if(!dirty||!dirtySince||$('#entry').hidden||!$('#nudge').hidden)return;var now=Date.now();if(now-dirtySince<NUDGE_MS||now<nudgeSnooze)return;$('#nudge').hidden=false;},20000);
 function buildFile(){var json=JSON.stringify(store).replace(/</g,'\\u003c'),re=/(<script id="lw-data" type="application\/json">)[\s\S]*?(<\/script>)/;
   if(!re.test(ORIGINAL))throw new Error('Data block not found');return ORIGINAL.replace(re,function(m,a,b){return a+json+b;});}
@@ -2420,6 +2439,89 @@ function fitSlide(sl){if(!sl||!sl.isConnected)return;var W=sl.offsetWidth;if(!W)
     [].forEach.call(sl.querySelectorAll('.cd'),function(b){if(fitOver(b))fitBox(b,W,0.55);});
   }finally{cus.forEach(function(e,i){e.textContent=keep[i];});}
   sl.dataset.fitted='1';}
+/* ---------- last week's numbers + "What's changed" ----------
+   Each week the owner opens the newest file and types over last week's numbers (or adds a week). "Last week" is the
+   pack as it was when the file was opened. When the pack date is changed to a new week, that copy is kept in the file
+   (store.prev, numbers and text only, no images) so reopening mid-week still compares with last week. */
+var CHG={opened:null,t:null};
+function chgSnap(){var strip=function(o){if(!o||typeof o!=='object')return o;var c={};Object.keys(o).forEach(function(k){if(k==='photos'||k==='bgImg'||k.charAt(0)==='_')return;c[k]=k==='panels'?(o.panels||[]).map(strip):o[k];});return JSON.parse(JSON.stringify(c));};
+  return {date:store.meta.date||'',at:new Date().toISOString(),custom:(store.custom||[]).map(strip),actions:JSON.parse(JSON.stringify(store.actions||[]))};}
+function chgBase(){var D=store.meta.date||'';if(store.prev&&store.prev.date&&store.prev.forDate===D)return {b:store.prev,since:'pack'};return {b:CHG.opened,since:'open'};}
+/* pack date changed: if it is a new week, the file as it was when opened becomes "last week" for that date */
+function chgDateChanged(){var D=store.meta.date||'',od=CHG.opened&&CHG.opened.date||'';
+  if(!D||!od||D===od)return;if(store.prev&&store.prev.forDate===D&&store.prev.date===od)return;
+  store.prev=Object.assign(JSON.parse(JSON.stringify(CHG.opened)),{forDate:D});}
+function chgFind(list,ref){var a=String(ref).split('~'),c=(list||[]).filter(function(x){return x&&x.id===a[0];})[0];if(!c)return null;if(a.length<2)return c;return (c.panels||[])[+a[1]]||null;}
+var chgN=function(v){return String(v==null?'':v).replace(/\s+/g,' ').trim();},chgK=function(v){return chgN(v).toLowerCase();};
+/* the baseline cell for row r, column j of a slide: matched by row label and column heading, so added or moved rows still line up */
+function chgCell(o,bo,r,j){if(!o||!bo||!o.rows||!bo.rows)return undefined;var R=o.rows[r]||[],lab=chgK(R[0]),occ=0;
+  for(var i=0;i<r;i++)if(chgK((o.rows[i]||[])[0])===lab)occ++;
+  var bi=-1;for(var k=0,seen=0;k<bo.rows.length;k++){if(chgK((bo.rows[k]||[])[0])===lab){if(seen===occ){bi=k;break;}seen++;}}
+  if(bi<0||!lab)return undefined;var hd=chgK((o.head||[])[j]),bj=hd?(bo.head||[]).map(chgK).indexOf(hd):j;if(bj<0)return undefined;
+  var v=(bo.rows[bi]||[])[bj];return v==null?'':v;}
+function chgHint(inp){var q=inp.dataset.cg.split('|'),j=+q.pop(),r=+q.pop(),ref=q.join('|');var old=inp.parentNode.querySelector('.was');if(old)old.remove();
+  if(r<0||j<1)return;var B=chgBase();if(!B.b)return;var o=chgFind(store.custom,ref),bo=chgFind(B.b.custom,ref),bv=chgCell(o,bo,r,j);
+  if(bv===undefined||chgN(bv)===chgN(inp.value))return;var w=document.createElement('i');w.className='was';w.textContent='was '+(chgN(bv)||'blank');
+  w.title=(B.since==='pack'?'In the pack for '+X.long(B.b.date):'When this file was opened')+': '+(chgN(bv)||'blank');inp.parentNode.appendChild(w);}
+function chgHints(){$$('#csList input[data-cg]').forEach(chgHint);}
+document.addEventListener('input',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.cg)setTimeout(function(){chgHint(t);},0);},true);
+/* headline numbers per slide: the latest value for KPI tables/cards and line/column charts, each value for the rest */
+var CHG_RANK={g:2,a:1,r:0},CHG_WORD={g:'On target',a:'Close',r:'Below'};
+function chgItems(o,title,am){var t=o.type||'column',out=[];if(!o.rows&&!X.isKG(t))return out;
+  try{
+    if(X.isKG(t)){var K=X.kcards(o,am);K.cards.forEach(function(k){var S=k.S||[],last=S.length?S[S.length-1]:null;out.push({key:'k:'+chgK(k.kpi),label:k.kpi,v:last?last.v:null,raw:k.a,st:k.g,low:k.lower,per:K.period});});}
+    else if(t==='tiles'||t==='exec'){(o.rows||[]).forEach(function(r){if(!chgN(r[0]))return;var v=X.pn(r[1]),tg=X.pn(r[2]),low=X.kgIsLow(r[5]);out.push({key:'t:'+chgK(r[0]),label:chgN(r[0]),v:v,raw:chgN(r[1]),st:tg!=null&&v!=null?X.crag(v,tg,am,low,o):'n',low:low});});}
+    else if(t==='texttable'||t==='actions'||t==='text'||t==='photos'){}
+    else{/* charts and tables: status uses the same rule as the slide colours (Target rows, "Lower is better" row, slide setting) */
+      var D=X.cdata(o),body=(D.seq||[]).filter(function(q){return q.k==='b';}),series=D.series||[],ts=t==='line'||t==='column'||t==='combo';
+      var item=function(q,si,key,label){var j=si+1,raw=chgN(q.r[j]),v=X.pn(q.r[j]);if(v==null)return;var m=X.colMode(o,D,j);
+        out.push({key:key,label:label,v:v,raw:raw||String(v),st:X.tg(o,D,q,j,am,v),low:m==='low'});};
+      series.forEach(function(se,si){
+        if(ts){for(var i=body.length-1;i>=0;i--){if(X.pn(body[i].r[si+1])!=null){item(body[i],si,'s:'+chgK(se.name),se.name+(chgN(body[i].r[0])?' · '+chgN(body[i].r[0]):''));break;}}}
+        else body.forEach(function(q){var lb=chgN(q.r[0]);if(lb)item(q,si,'c:'+chgK(lb)+'|'+chgK(se.name),lb+(series.length>1?' · '+se.name:''));});});}
+  }catch(e){}
+  out.forEach(function(x){x.slide=title;});return out;}
+function chgUnits(c){var L=[];if(X.multi(c))(c.panels||[]).forEach(function(pn,i){if(pn)L.push({ref:c.id+'~'+i,o:pn});});else L.push({ref:c.id,o:c});return L;}
+function chgDelta(a,b){var pct=/%/.test(a.raw)&&/%/.test(b.raw),d=b.v-a.v;if(pct)return {txt:(d>0?'▲ ':'▼ ')+Math.abs(d).toFixed(Math.abs(d)<10?1:0)+' pts',size:Math.abs(d)/Math.max(1,Math.abs(a.v))*100};
+  var rel=a.v?d/Math.abs(a.v)*100:null;return {txt:(d>0?'▲ ':'▼ ')+(rel==null?X.cf({},Math.abs(d)):Math.abs(rel).toFixed(Math.abs(rel)<10?1:0)+'%'),size:rel==null?100:Math.abs(rel)};}
+function renderChanges(){var box=document.getElementById('chgBody');if(!box)return;var B=chgBase(),M=store.meta,am=X.num(M.amber);
+  var since=$('#chgSince');if(since)since.textContent=B.since==='pack'?'Compared with the pack for '+X.long(B.b.date)+'.':'Compared with this file as it was when you opened it. Change the pack date to the new week and it will compare with last week from then on.';
+  var cur=(store.custom||[]).filter(function(c){return c&&!(store.meta.exclude||{})['c:'+c.id];}),base=B.b?B.b.custom||[]:[];
+  if(!B.b||!base.length){box.innerHTML='<p class="chg-none">Nothing to compare yet. Once this pack has been saved, the next time it is opened this shows what changed since then.</p>';return;}
+  var st=[],mv=[],same=[],added=[],e=esc;
+  cur.forEach(function(c){var bc=chgFind(base,c.id),title=c.title||'Custom slide';if(!bc){added.push({id:c.id,t:title});return;}
+    var units=chgUnits(c),allSame=true,hasNum=false;
+    units.forEach(function(u){var bo=chgFind(base,u.ref);var A=chgItems(u.o,title,am);if(A.length)hasNum=true;
+      if(!bo||JSON.stringify([u.o.head||[],u.o.rows||[]])!==JSON.stringify([bo.head||[],bo.rows||[]]))allSame=false;if(!bo)return;
+      var Bi={};chgItems(bo,title,am).forEach(function(x){Bi[x.key]=x;});
+      A.forEach(function(x){var y=Bi[x.key];if(!y)return;x.id=c.id;
+        if(x.st!=='n'&&y.st!=='n'&&x.st!==y.st)st.push({x:x,y:y,worse:CHG_RANK[x.st]<CHG_RANK[y.st]});
+        if(x.v!=null&&y.v!=null&&x.v!==y.v){var d=chgDelta(y,x);mv.push({x:x,y:y,d:d});}});});
+    if(allSame&&hasNum)same.push({id:c.id,t:title});});
+  var A0=B.b.actions||[],A1=store.actions||[],f=function(a,k){return chgN(a&&a[k]);},byAct={};A0.forEach(function(a){byAct[chgK(f(a,'action'))]=a;});
+  var newA=A1.filter(function(a){return f(a,'action')&&!byAct[chgK(f(a,'action'))];}),closedA=A1.filter(function(a){var b=byAct[chgK(f(a,'action'))];return b&&/clos|done|complete/i.test(f(a,'status'))&&!/clos|done|complete/i.test(f(b,'status'));});
+  mv.sort(function(a,b){return b.d.size-a.d.size;});var worse=st.filter(function(z){return z.worse;}),better=st.filter(function(z){return !z.worse;});
+  var go=function(id){return '<button type="button" data-chggo="'+e(id)+'">Go to slide</button>';},pill=function(g){return '<span class="chg-st '+g+'">'+CHG_WORD[g]+'</span>';};
+  var h='<div class="chg-sum">'+(worse.length?'<span class="bad">'+worse.length+' got worse</span>':'')+(better.length?'<span class="good">'+better.length+' improved</span>':'')+
+    '<span>'+mv.length+' number'+(mv.length===1?'':'s')+' changed</span>'+(same.length?'<span class="warn">'+same.length+' slide'+(same.length===1?'':'s')+' not updated yet</span>':'')+
+    (newA.length?'<span>'+newA.length+' new action'+(newA.length===1?'':'s')+'</span>':'')+(closedA.length?'<span class="good">'+closedA.length+' action'+(closedA.length===1?'':'s')+' closed</span>':'')+'</div>';
+  var stLi=function(z){return '<li><b>'+e(z.x.label)+'</b><span class="sl">'+e(z.x.slide)+'</span>'+pill(z.y.st)+'<span class="ar">→</span>'+pill(z.x.st)+'<span class="sl">'+e(z.y.raw)+' → '+e(z.x.raw)+'</span>'+go(z.x.id)+'</li>';};
+  if(worse.length)h+='<div class="chg-sec"><h3>Got worse</h3><ul>'+worse.map(stLi).join('')+'</ul></div>';
+  if(better.length)h+='<div class="chg-sec"><h3>Improved</h3><ul>'+better.map(stLi).join('')+'</ul></div>';
+  var mvLi=function(z){var good=z.x.low?z.x.v<z.y.v:z.x.v>z.y.v,col=z.x.st==='n'&&z.y.st==='n'?'var(--ink)':(good?'#16703f':'#b3261e');
+      return '<li><b>'+e(z.x.label)+'</b><span class="sl">'+e(z.x.slide)+'</span><span>'+e(z.y.raw)+' → <b>'+e(z.x.raw)+'</b></span><span class="ar" style="color:'+col+'">'+e(z.d.txt)+'</span>'+go(z.x.id)+'</li>';};
+  if(mv.length)h+='<div class="chg-sec"><h3>Biggest changes</h3><ul>'+mv.slice(0,8).map(mvLi).join('')+'</ul>'+(mv.length>8?'<details class="chg-more"><summary>Show '+(mv.length-8)+' more</summary><ul>'+mv.slice(8).map(mvLi).join('')+'</ul></details>':'')+'</div>';
+  if(same.length)h+='<div class="chg-sec"><h3>Still showing last week\u2019s numbers</h3><ul>'+same.map(function(z){return '<li><b>'+e(z.t)+'</b>'+go(z.id)+'</li>';}).join('')+'</ul></div>';
+  if(newA.length||closedA.length)h+='<div class="chg-sec"><h3>Actions</h3><ul>'+newA.map(function(a){return '<li><span class="chg-st a">New</span><b>'+e(f(a,'action'))+'</b>'+(f(a,'owner')?'<span class="sl">'+e(f(a,'owner'))+'</span>':'')+'</li>';}).join('')+closedA.map(function(a){return '<li><span class="chg-st g">Closed</span><b>'+e(f(a,'action'))+'</b></li>';}).join('')+'</ul></div>';
+  if(added.length)h+='<div class="chg-sec"><h3>New slides</h3><ul>'+added.map(function(z){return '<li><b>'+e(z.t)+'</b>'+go(z.id)+'</li>';}).join('')+'</ul></div>';
+  if(!st.length&&!mv.length&&!same.length&&!newA.length&&!closedA.length&&!added.length)h+='<p class="chg-none">No changes yet.</p>';
+  box.innerHTML=h;}
+function chgSoon(){clearTimeout(CHG.t);CHG.t=setTimeout(function(){renderChanges();},250);}
+var renderCustom0=renderCustom;renderCustom=function(){var r=renderCustom0.apply(this,arguments);chgHints();chgSoon();return r;};
+var impApply0=impApply;impApply=function(){var r=impApply0.apply(this,arguments);CHG.opened=chgSnap();chgHints();renderChanges();return r;};
+setTimeout(function(){CHG.opened=chgSnap();chgHints();renderChanges();},0);
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-chggo]');if(!b)return;goSection('cs-'+b.dataset.chggo);});
+document.addEventListener('change',function(e){if(e.target&&e.target.dataset&&e.target.dataset.meta==='date')setTimeout(function(){chgDateChanged();chgHints();renderChanges();},0);});
 window.addEventListener('beforeprint',function(){$$('#stage .slide').forEach(function(s){if(!s.dataset.fitted)fitSlide(s);});});
 var pvT={};function custPreviewSoon(id){id=sidOf(id);clearTimeout(pvT[id]);pvT[id]=setTimeout(function(){custPreview(id);},180);}
 function rememberOpen(ref){var a=String(ref).split('~'),c=custRef(a[0]);if(c&&a.length>1)c._open=+a[1];}
