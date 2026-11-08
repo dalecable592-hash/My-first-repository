@@ -859,7 +859,7 @@ tr.tgo td{background:#f6f7f4}tr.tgo input.in{font-size:12px;padding:4px 6px}
     </details>
 
     <section class="card" id="packCard">
-      <h2>Pack details</h2><p class="hint">Shown on the title slide, the top of every slide, the file name and the email text.</p>
+      <h2>Pack details</h2><p class="hint">Shown on the title slide, the top of every slide, and the file name.</p>
       <div class="two-col" style="margin-top:0">
         <label class="f">Campaign name<input class="in" data-meta="client" placeholder="e.g. Campaign Name"></label>
         <label class="f">Pack type<input class="in" data-meta="pack" placeholder="WBR"></label>
@@ -972,7 +972,6 @@ tr.tgo td{background:#f6f7f4}tr.tgo input.in{font-size:12px;padding:4px 6px}
       <li><div><b>Next week</b>, open this new file to add the next week.</div></li>
     </ol>
     <div class="mactions">
-      <button class="btn" id="copyEmail">Copy email text</button>
       <button class="btn" id="closeModal">Keep editing</button>
       <button class="btn primary" id="modalView">View the pack →</button>
     </div>
@@ -1109,7 +1108,9 @@ var LWX={
 LWX.keys=function(custom){var d=[];(custom||[]).forEach(function(c){if(c&&c.id)d.push('c:'+c.id);});d=d.concat(LWX.SLIDES.slice(0,-1));d.push('end');return d;};
 LWX.hasActions=function(store){return (store.actions||[]).some(function(a){return a&&(a.action||a.owner);});};
 LWX.order=function(meta,custom){var def=LWX.keys(custom),seen={},o=[];((meta&&meta.order)||[]).forEach(function(k){if(def.indexOf(k)>-1&&!seen[k]){seen[k]=1;o.push(k);}});
-  def.forEach(function(k,i){if(seen[k])return;var at=0;for(var j=i-1;j>=0;j--){var q=o.indexOf(def[j]);if(q>-1){at=q+1;break;}}o.splice(at,0,k);seen[k]=1;});return o;};
+  /* a slide not in the saved order yet (e.g. just added) goes just before the next slide that follows it by default
+     (Action Log / Thank you), so new slides land at the end of the pack even after the order was changed */
+  def.forEach(function(k,i){if(seen[k])return;var at=o.length;for(var j=i+1;j<def.length;j++){var q=o.indexOf(def[j]);if(q>-1){at=q;break;}}o.splice(at,0,k);seen[k]=1;});return o;};
 LWX.fmt=function(u,v){var N=LWX.num(v);if(N==null)return '';if(u==='£')return '£'+N.toFixed(2);if(u==='%')return (Number.isInteger(N)?String(N):N.toFixed(2))+'%';return Number.isInteger(N)?String(N):String(+N.toFixed(2));};
 LWX.rag=function(v,t,amber){var a=LWX.num(v),b=LWX.num(t);if(a==null||b==null)return 'n';if(a>=b)return 'g';var band=(amber==null?5:amber)/100;return a>=b*(1-band)?'a':'r';};
 LWX.ACOLS=[{k:'no',l:'#',a:'center',w:4,fixed:0},{k:'owner',l:'Owner',a:'left',w:17,fixed:0},{k:'action',l:'Action',a:'left',w:30,fixed:1},{k:'status',l:'Status',a:'center',w:10,fixed:1},{k:'update',l:'Update',a:'left',w:26,fixed:0},{k:'due',l:'Due',a:'center',w:9,fixed:0}];
@@ -2018,10 +2019,6 @@ $('#lkOk').addEventListener('click',lkSubmit);
 $('#saveBtn').addEventListener('click',function(){smpGate('save',function(){save();});});
 $('#closeModal').addEventListener('click',function(){$('#saveModal').hidden=true;});
 $('#modalView').addEventListener('click',function(){$('#saveModal').hidden=true;submit();});
-function fallbackCopy(t){var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy');}catch(e){}a.remove();}
-$('#copyEmail').addEventListener('click',function(){var first=(store.meta.sendTo||'').split(' ')[0]||'there';
-  var body='Hi '+first+',\n\nPlease find attached the '+(store.meta.client||'Pack')+' '+(store.meta.pack||'WBR')+' pack'+(store.meta.date?' for '+X.long(store.meta.date):'')+'.\n\nThe file is passphrase-locked; I\'ll send the passphrase separately. Open the file in Edge or Chrome, enter the passphrase, then click "View pack" to play it.\n\nKind regards,\n'+(store.meta.preparedBy||'');
-  var done=function(){toast('Email text copied');};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(body).then(done,function(){fallbackCopy(body);done();});}else{fallbackCopy(body);done();}});
 $('#nudgeSave').addEventListener('click',function(){save();});
 $('#nudgeX').addEventListener('click',function(){$('#nudge').hidden=true;nudgeSnooze=Date.now()+NUDGE_MS;});
 document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&!$('#entry').hidden){e.preventDefault();save();}
