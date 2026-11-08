@@ -891,6 +891,7 @@ tr.tgo td{background:#f6f7f4}tr.tgo input.in{font-size:12px;padding:4px 6px}
         <label class="f">Prepared by<input class="in" data-meta="preparedBy"></label>
         <label class="f">Send the file to<input class="in" data-meta="sendTo"></label>
         <label class="f">Amber band · % below target still amber<input class="in" data-meta="amber" data-num inputmode="decimal" placeholder="5"></label>
+        <label class="f">Reporting period<select class="in" data-meta="period"><option value="">Set on each slide</option><option value="week">Weekly (WoW, "last week")</option><option value="month">Monthly (MoM, "last month")</option></select></label>
         <label class="f">Builder name (top bar and browser tab)<input class="in" data-meta="toolName" placeholder="Pack builder"></label>
         <label class="f">Top bar tag (optional)<input class="in" data-meta="toolTag" placeholder="e.g. Operations · Collections"></label>
         <label class="f">Title slide tagline (optional)<input class="in" data-meta="tagline" placeholder="e.g. Powered by your team"></label>
@@ -1214,7 +1215,10 @@ LWX.colWs=function(trs,fw){var n=trs[0].length,L=[];for(var j=0;j<n;j++){var m=0
 LWX.lowOf=function(o,row){var v=row&&row[5]!=null?String(row[5]).trim():'';return v?LWX.kgIsLow(v):!!(o&&o.lower);};
 LWX.arrowG=function(t,low){t=String(t||'').trim();if(/^[▲↑]/.test(t))return low?'r':'g';if(/^[▼↓]/.test(t))return low?'g':'r';return null;};
 LWX.subC=function(t,low,def,MAP){var a=LWX.arrowG(t,low);return a?MAP[a]:def;};
-LWX.chgLbl=function(c){return c&&c.cmpl==='none'?'':((c&&c.cmpl)||'vs previous');};
+LWX.PER='';
+LWX.chgLbl=function(c){var v=c&&c.cmpl;if(v==='none')return '';var P=LWX.PER;
+  if(P&&(!v||/^(mom|wow|vs last month|vs last week|vs previous)$/i.test(v))){var lg=/^vs /i.test(v||'');return P==='week'?(lg?'vs last week':'WoW'):(lg?'vs last month':'MoM');}
+  return v||'vs previous';};
 /* change text: "▲ 1.1 pts" / "▼ £0.40" / "● No change", optional label after it */
 LWX.chgTxt=function(c,v,p,raw,lb){var d=Math.round((v-p)*1e6)/1e6,r=String(raw==null?'':raw),pct=/%/.test(r)||(c&&c.fmt==='%'),cur=(r.match(/[£$€]|R(?=\s?\d)/)||[''])[0]||(c&&c.fmt==='£'?'£':c&&c.fmt==='R'?'R':''),a=Math.round(Math.abs(d)*100)/100;
   return (d===0?'● No change':(d>0?'▲ ':'▼ ')+cur+a.toLocaleString('en-GB',cur?{minimumFractionDigits:2,maximumFractionDigits:2}:{maximumFractionDigits:2})+(pct?' pts':''))+(lb?' '+lb:'');};
@@ -1309,7 +1313,7 @@ LWX.runs=function(t,base){var out=[],re=/(\*\*.+?\*\*|__.+?__)/g,last=0,m,str=St
 LWX.isKG=function(ty){return ty==='kpigrid'||ty==='kpicards';};
 LWX.kcards=function(c,amber){var K=LWX.kgrid(c,amber),P=K.periods,li=-1;
   for(var i=P.length-1;i>=0;i--){if(K.rows.some(function(r){return r.cells[i].av!=null;})){li=i;break;}}
-  var word=P.length&&/(^|[^a-z])(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(P[P.length-1].name)?'month':'week',cnt={g:0,a:0,r:0,n:0};
+  var word=LWX.PER||(P.length&&/(^|[^a-z])(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(P[P.length-1].name)?'month':'week'),cnt={g:0,a:0,r:0,n:0};
   var dec=function(raw){var m=String(raw||'').match(/[.,](\d+)/);return m?m[1].length:0;};
   var cards=K.rows.map(function(rw){var ce=li<0?null:rw.cells[li],pv=li>0?rw.cells[li-1]:null,g=ce?ce.g:'n';cnt[g]++;
     var d=(ce&&pv&&ce.av!=null&&pv.av!=null)?ce.av-pv.av:null,dp=Math.max(dec(ce&&ce.a),dec(pv&&pv.a)),pct=/%/.test(ce&&ce.a||''),comma=/,/.test(ce&&ce.a||'')&&!/\./.test(ce&&ce.a||'');
@@ -1339,7 +1343,7 @@ LWX.multi=function(c){return !!(c&&c.layout&&c.layout!=='single'&&LWX.LAYOUTS[c.
 function buildPackPptx(PptxGenJS, store){
   var X=LWX,N=X.num,M=store.meta||{},FONT='Calibri',HEAD='Aptos Display';
   var NAVY='1E1B3A',GREEN='3AAA35',GDK='2E8A2A',ORANGE='E8731C',INK='1E1B3A',MUTED='6E6C78',LINE='E3E5E0',BG='F5F6F3',RG='1F9A5A',RA='D9891A',RR='D64545',NN='9A97A3';
-  var TH=X.theme(M),GLT=TH.accentLight,NAV2=TH.dark8;NAVY=INK=TH.dark;GREEN=TH.accent;GDK=TH.accentDark;X.PAL=X.themePal(TH);
+  X.PER=M.period==='week'||M.period==='month'?M.period:'';var TH=X.theme(M),GLT=TH.accentLight,NAV2=TH.dark8;NAVY=INK=TH.dark;GREEN=TH.accent;GDK=TH.accentDark;X.PAL=X.themePal(TH);
   var RC={g:RG,a:RA,r:RR,n:NN},RL={g:'On target',a:'Close',r:'Below',n:'No target'},TINT={g:'E6F4EA',a:'FCF1DE',r:'FBE7E7',n:'FFFFFF'};
   function ex(k){return LWX.BUILTIN.indexOf(k)>-1||!!(M.exclude&&M.exclude[k]);}
   function shrink(t,lim,base,min){t=t||'';return t.length>lim?Math.max(min||7,+(base*Math.sqrt(lim/t.length)).toFixed(1)):base;}
@@ -1886,7 +1890,7 @@ function renderGrid(id){var G=GRIDS[id];if(id==='actions'){G.cols=actGridCols();
   arr.forEach(function(r,i){h+='<tr>'+G.cols.map(function(c,ci){return c.c?'<td class="calc" data-gc="'+id+'|'+i+'|'+ci+'"></td>':cellHtml(G.path+'.'+i+'.'+c.k,r[c.k],c);}).join('')+'<td><button type="button" class="xdel" data-del="'+id+'|'+i+'" title="Remove row">✕</button></td></tr>';});
   $('#g-'+id).innerHTML=h+'</tbody>';var b=$('#ga-'+id);if(b)b.textContent=G.add;}
 function calcGrids(){$$('[data-gc]').forEach(function(td){var p=td.dataset.gc.split('|'),G=GRIDS[p[0]],r=(getPath(store,G.path)||[])[+p[1]];if(r)td.textContent=G.cols[+p[2]].c(r,+p[1])||'';});}
-function renderAll(){renderCustom();$$('[data-meta]').forEach(function(el){var v=store.meta[el.dataset.meta];if(el.type==='checkbox')el.checked=!!v;else el.value=v==null?'':v;});
+function renderAll(){renderCustom();$$('[data-meta]').forEach(function(el){var v=store.meta[el.dataset.meta];if(el.type==='checkbox')el.checked=!!v;else if(el.type==='color')el.value=v||(el.dataset.meta==='brandDark'?'#1e1b3a':'#3aaa35');else el.value=v==null?'':v;});
   $$('.sendto').forEach(function(el){el.textContent=store.meta.sendTo||'your manager';});
   $$('[data-tx]').forEach(function(el){el.value=getPath(store,el.dataset.tx)||'';});
   Object.keys(GRIDS).forEach(renderGrid);syncEx();updateCalc();updateStatus();updateCounters();}
@@ -1973,7 +1977,7 @@ function dSg(d,o){var pt=o&&o.fmt==='%';return (d>0?'up ':d<0?'down ':'flat ')+(
 function nDec(s){var m=String(s||'').match(/[.](\d+)/);return m?m[1].length:0;}
 function nDiff(x,d){var a=Math.abs(d);if(x.pct){var r=+a.toFixed(2);return r.toLocaleString('en-GB',{maximumFractionDigits:2})+(r===1?' pt':' pts');}
   var dp=Math.max(nDec(x.a),nDec(x.pa),nDec(x.ts)),cur=/£/.test(x.a+x.ts)?'£':'';return cur+a.toLocaleString('en-GB',{minimumFractionDigits:cur?2:dp,maximumFractionDigits:cur?2:dp});}
-function nPerWord(names){var s=(names||[]).join(' ');return /(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(s)?'months':/(w\/?c|wk|week|^w\d|\bw\d)/i.test(s)?'weeks':'periods';}
+function nPerWord(names){if(LWX.PER)return LWX.PER+'s';var s=(names||[]).join(' ');return /(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(s)?'months':/(w\/?c|wk|week|^w\d|\bw\d)/i.test(s)?'weeks':'periods';}
 /* x: {n name, v value, a value as shown, t target, ts target as shown, g status g/a/r/n, low lower-is-better, pv/pa previous value,
    pName previous period name, cur current period name, pg previous status, pct values are percentages, run [values, oldest first], per 'months'/'weeks'} */
 function nSay(x){var d=x.pv!=null?x.v-x.pv:null,better=d==null||d===0?null:(x.low?d<0:d>0),prev=x.pName?(/^(last|the)\b/i.test(x.pName)?x.pName:x.pName):'the previous period',
@@ -2002,7 +2006,7 @@ function nSummary(L,cur){var sc=L.filter(function(x){return x.g!=='n';});if(!sc.
   return c.g+' of '+sc.length+' KPI'+(sc.length===1?'':'s')+' on target'+(cur?' in '+cur:'')+(c.a?', '+c.a+' close':'')+(c.r?', '+c.r+' below':'')+'.';}
 function nList(L,cur,max){var out=[],sm=nSummary(L,cur);if(sm)out.push(sm);L.slice().sort(function(a,b){return nRank(b)-nRank(a);}).forEach(function(x){out.push(nSay(Object.assign({},x,{cur:''})));});return out.slice(0,max);}
 /* the change label a tiles / exec slide uses, as words */
-function nPrevName(o){var c=String(o&&o.cmpl||'').toLowerCase();return /mom|month/.test(c)?'last month':/wow|week/.test(c)?'last week':/yoy|year/.test(c)?'last year':'the previous period';}
+function nPrevName(o){var c=String(X.chgLbl(o)||'').toLowerCase();return /mom|month/.test(c)?'last month':/wow|week/.test(c)?'last week':/yoy|year/.test(c)?'last year':'the previous period';}
 /* tiles and executive summary tiles: Label, Value, Target, Note, Colour, Lower is better, Previous */
 function nTiles(o){var am=X.num(store.meta.amber),D=X.cdata(o),out=[];
   (o.rows||[]).forEach(function(r){if(!r)return;var l=String(r[0]==null?'':r[0]).trim(),v=X.pn(r[1]);if(!l||v==null||/^(target|lower is better)$/i.test(l))return;
@@ -2507,7 +2511,7 @@ function xOpts(o,ref){var ty=o.type||'column',ck=function(f,l){return '<label cl
   if(ty==='stacked')h+=sel('dir','Direction',[['','Sideways'],['col','Columns']],140)+sel('pct','Stacking',[['','Normal'],['1','100% (every bar full length)']],220)+sel('endv','Value at the end',[['','None'],['tot','Total'],['p1','% in the first part'],['p2','% in the first two parts']],230)+sel('pal','Colours',[['','Standard'],['rag','Green / light green / red']],220)+ck('seglab','Show values in the parts');
   if(ty==='column'||ty==='bar'||ty==='line'||ty==='combo')h+=ck('chgb','Show the latest change (last point vs the one before)');
   if(ty==='table')h+=sel('chg','Change',[['','None'],['col','Add a Change column (last column vs the one before)'],['row','Add a Change row (last row vs the one before)']],330);
-  if(['tiles','exec','table','column','bar','line','combo'].indexOf(ty)>-1)h+=sel('cmpl','Change label',[['','vs previous'],['MoM','MoM'],['WoW','WoW'],['vs last month','vs last month'],['vs last week','vs last week'],['YoY','YoY'],['none','No label']],250);
+  if(['tiles','exec','table','column','bar','line','combo'].indexOf(ty)>-1)h+=sel('cmpl','Change label',[['','vs previous'],['MoM','MoM'],['WoW','WoW'],['vs last month','vs last month'],['vs last week','vs last week'],['YoY','YoY'],['none','No label']],250)+(LWX.PER?'<span class="hint" style="display:block;margin:-4px 0 6px">The pack is set to '+(LWX.PER==='week'?'weekly':'monthly')+' (Pack details), so this shows as '+esc(X.chgLbl(o)||'no label')+'.</span>':'');
   if(ty==='tiles')h+=sel('tstyle','Tile style',[['','Cards'],['ring','Rings (filled to %)']],180);
   if(ty==='table')h+=sel('tlook','Table style',[['','Dark header, in a box'],['light','Light header, no box']],210)+ck('hidet','Hide the Target rows');
   return h;}
@@ -2591,7 +2595,8 @@ function fitSlide(sl){if(!sl||!sl.isConnected)return;var W=sl.offsetWidth;if(!W)
    pack as it was when the file was opened. When the pack date is changed to a new week, that copy is kept in the file
    (store.prev, numbers and text only, no images) so reopening mid-week still compares with last week. */
 /* campaign colours: set the CSS variables and the chart colours from Pack details */
-function applyTheme(){var T=X.theme(store.meta),R=document.documentElement.style,map={'--bd':T.dark,'--bd2':T.dark2,'--bd3':T.dark3,'--bd4':T.dark4,'--bd5':T.dark5,'--bd6':T.dark6,'--bd7':T.dark7,'--bd8':T.dark8,'--ba':T.accent,'--bag':T.accentDark,'--bal':T.accentLight,'--bat':T.tint,'--bat2':T.tint2,'--bat3':T.tint3};
+function applyPeriod(){LWX.PER=store.meta.period==='week'||store.meta.period==='month'?store.meta.period:'';}
+function applyTheme(){applyPeriod();var T=X.theme(store.meta),R=document.documentElement.style,map={'--bd':T.dark,'--bd2':T.dark2,'--bd3':T.dark3,'--bd4':T.dark4,'--bd5':T.dark5,'--bd6':T.dark6,'--bd7':T.dark7,'--bd8':T.dark8,'--ba':T.accent,'--bag':T.accentDark,'--bal':T.accentLight,'--bat':T.tint,'--bat2':T.tint2,'--bat3':T.tint3};
   Object.keys(map).forEach(function(k){if(T.def)R.removeProperty(k);else R.setProperty(k,'#'+map[k]);});
   DK.navy=DK.ink='#'+T.dark;DK.green='#'+T.accent;DK.gdk='#'+T.accentDark;DK.gl='#'+T.accentLight;X.PAL=X.themePal(T);PALH=X.PAL.map(function(c){return '#'+c;});
   var sw=document.getElementById('brandSw');if(sw)sw.innerHTML='<span style="background:#'+T.dark+'"></span><span style="background:#'+T.accent+'"></span><span style="background:#'+T.accentLight+'"></span><span style="background:#'+T.tint+'"></span>'+
@@ -2690,6 +2695,8 @@ function renderChanges(){var box=document.getElementById('chgBody');if(!box)retu
   if(!st.length&&!mv.length&&!same.length&&!newA.length&&!closedA.length&&!added.length)h+='<p class="chg-none">No changes yet.</p>';
   box.innerHTML=h;}
 function chgSoon(){clearTimeout(CHG.t);CHG.t=setTimeout(function(){renderChanges();},250);}
+document.addEventListener('change',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.meta==='period'){store.meta.period=t.value;applyPeriod();renderCustom();markDirty();
+  toast(t.value?'Change labels now read '+(t.value==='week'?'WoW / last week':'MoM / last month')+' on every slide':'Each slide uses its own change label');}});
 document.addEventListener('input',function(e){var t=e.target;if(t&&t.dataset&&(t.dataset.meta==='brandDark'||t.dataset.meta==='brandAccent')){store.meta[t.dataset.meta]=t.value;applyTheme();clearTimeout(applyTheme.t);applyTheme.t=setTimeout(function(){renderCustom();markDirty();},250);}});
 document.getElementById('brandReset').addEventListener('click',function(){delete store.meta.brandDark;delete store.meta.brandAccent;$$('[data-meta=brandDark]').forEach(function(i){i.value='#1e1b3a';});$$('[data-meta=brandAccent]').forEach(function(i){i.value='#3aaa35';});applyTheme();renderCustom();markDirty();toast('Colours reset');});
 var renderCustom0=renderCustom;renderCustom=function(){var r=renderCustom0.apply(this,arguments);chgHints();chgPrevNotes();chgSoon();return r;};
