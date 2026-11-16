@@ -1249,7 +1249,11 @@ LWX.niceScale=function(vals,fromZero,ticks,cap100){var dmin=Math.min.apply(null,
   return {mn:mn,mx:mx,stp:stp,NT:NT};};
 LWX.CTYPES=[['column','Column chart'],['bar','Bar chart (sideways)'],['line','Line chart'],['combo','Bars + line'],['stacked','Stacked bars'],['doughnut','Doughnut'],['table','Table'],['kpigrid','KPI table (own target per KPI)'],['kpicards','KPI cards (scorecard)'],['scatter','Scatter plot'],['photos','Photos'],['exec','Executive summary'],['tiles','Number tiles'],['actions','Actions by theme'],['texttable','Text table'],['flow','Process flow'],['text','Text only']];
 LWX.PAL=['3AAA35','1E1B3A','E8731C','1E88E5','9ED696','8A87A0','D64545','F2C14E'];
-LWX.pn=function(raw){if(raw==null)return null;if(typeof raw==='number')return isFinite(raw)?raw:null;var s=String(raw).trim();if(!s||s==='-'||s==='—'||s==='–')return null;var neg=/^\(.*\)$/.test(s);s=s.replace(/[\s %£R$,()]/g,'').replace(/−/g,'-');if(!/^-?\d*\.?\d+(e-?\d+)?$/i.test(s))return null;var v=parseFloat(s);return neg?-v:v;};
+/* invisible characters that ride along when copying from Power BI, Teams, Outlook or web pages (zero-width spaces, direction marks,
+   soft hyphens, word joiners, byte-order marks); full-width ％ and digits are turned into normal ones */
+LWX.INVIS=/[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+LWX.clean=function(v){if(typeof v!=='string')return v;var t=v.replace(LWX.INVIS,'');if(/[\uFF01-\uFF5E\u3000]/.test(t))t=t.normalize?t.normalize('NFKC'):t;return t;};
+LWX.pn=function(raw){if(raw==null)return null;if(typeof raw==='number')return isFinite(raw)?raw:null;var s=LWX.clean(String(raw)).trim().replace(/\u20ac/g,'');if(!s||s==='-'||s==='—'||s==='–')return null;var neg=/^\(.*\)$/.test(s);s=s.replace(/[\s %£R$,()]/g,'').replace(/−/g,'-');if(!/^-?\d*\.?\d+(e-?\d+)?$/i.test(s))return null;var v=parseFloat(s);return neg?-v:v;};
 LWX.cname=function(store,k){var id=String(k).slice(2),c=(store.custom||[]).filter(function(x){return x.id===id;})[0];return c?(c.title||'Custom slide'):k;};
 LWX.slideName=function(store,k){if(String(k).indexOf('c:')===0)return LWX.cname(store,k);return LWX.NAMES[k]||k;};
 LWX.cf=function(c,v){if(v==null||isNaN(v))return '';var dp=(c.dp===''||c.dp==null)?(Number.isInteger(v)?0:(Math.abs(v)>=1000?1:2)):+c.dp;var s=Math.abs(v).toLocaleString('en-GB',{minimumFractionDigits:dp,maximumFractionDigits:dp});
@@ -1260,7 +1264,7 @@ LWX.crag=function(v,t,amber,lower,o){var a=LWX.num(v),b=LWX.num(t);if(a==null||b
 /* the threshold a slide or one KPI uses, in words */
 LWX.ambText=function(o,amber,pctUnit){var A=(o&&o.amb)||{},x=LWX.pn(A.v);if(x==null)return 'pack default ('+(amber==null?5:amber)+'% of target)';return A.m==='abs'?'within '+x+(pctUnit?' points':'')+' of target':'within '+x+'% of target';};
 LWX.cdata=function(c){var head=c.head||[],rows=(c.rows||[]).filter(function(r){return r&&r.some(function(x){return String(x==null?'':x).trim()!=='';});}),tgt=null,body=[],seq=[],low=null,lastT=null,firstT=null;
-  rows.forEach(function(r){var k=String(r[0]==null?'':r[0]).trim();if(/^target$/i.test(k)){tgt=r;lastT=r;if(!firstT)firstT=r;seq.push({k:'t',r:r});}else if(/^lower is better$/i.test(k))low=r;else{seq.push({k:'b',r:r,t:lastT,bi:body.length});body.push(r);}});
+  rows.forEach(function(r){var k=LWX.clean(String(r[0]==null?'':r[0])).trim();if(/^target$/i.test(k)){tgt=r;lastT=r;if(!firstT)firstT=r;seq.push({k:'t',r:r});}else if(/^lower is better$/i.test(k))low=r;else{seq.push({k:'b',r:r,t:lastT,bi:body.length});body.push(r);}});
   seq.forEach(function(q){if(q.k==='b'&&!q.t)q.t=firstT;});
   var ns=Math.max(1,head.length-1),series=[];for(var j=1;j<=ns;j++)series.push({name:String(head[j]||('Series '+j)),vals:body.map(function(r){return LWX.pn(r[j]);}),t:tgt?LWX.pn(tgt[j]):null});
   return {labels:body.map(function(r){return String(r[0]==null?'':r[0]);}),series:series,target:LWX.pn(c.target),tgtRow:tgt,body:body,head:head,seq:seq,lowRow:low};};
@@ -1963,7 +1967,9 @@ var RM=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').
 var X=LWX,N=X.num;
 var store;
 try{store=JSON.parse($('#lw-data').textContent);}catch(e){store={};}
-function normStore(){store.meta=Object.assign({client:'',pack:'WBR',date:'',preparedBy:'',sendTo:'',amber:5},store.meta||{});
+function cleanDeep(o){if(Array.isArray(o)){for(var i=0;i<o.length;i++){if(typeof o[i]==='string')o[i]=X.clean(o[i]);else if(o[i]&&typeof o[i]==='object')cleanDeep(o[i]);}}
+  else if(o&&typeof o==='object')Object.keys(o).forEach(function(k){var v=o[k];if(typeof v==='string'){if(!/^data:/.test(v))o[k]=X.clean(v);}else if(v&&typeof v==='object')cleanDeep(v);});return o;}
+function normStore(){(store.custom||[]).forEach(function(c){if(c){cleanDeep(c.head);cleanDeep(c.rows);(c.panels||[]).forEach(function(pn){if(pn){cleanDeep(pn.head);cleanDeep(pn.rows);}});}});cleanDeep(store.actions||[]);store.meta=Object.assign({client:'',pack:'WBR',date:'',preparedBy:'',sendTo:'',amber:5},store.meta||{});
 Object.keys(store).forEach(function(k){if(['meta','actions','custom','tpls','prev'].indexOf(k)<0)delete store[k];});
 store.actions=store.actions||[];store.custom=store.custom||[];store.tpls=store.tpls||[];
   var T7=['Label','Value','Target','Note','Colour','Lower is better','Previous'];(store.custom||[]).concat((store.tpls||[]).map(function(t){return t&&t.c;})).forEach(function(c){if(!c)return;[c].concat(c.panels||[]).forEach(function(o){if(o&&(o.type==='tiles'||o.type==='exec')&&Array.isArray(o.head)&&o.head.length>=4)while(o.head.length<7)o.head.push(T7[o.head.length]);});});}
@@ -2900,7 +2906,7 @@ document.addEventListener('change',function(e){if(e.target&&e.target.dataset&&e.
 window.addEventListener('beforeprint',function(){$$('#stage .slide').forEach(function(s){if(!s.dataset.fitted)fitSlide(s);});});
 var pvT={};function custPreviewSoon(id){id=sidOf(id);clearTimeout(pvT[id]);pvT[id]=setTimeout(function(){custPreview(id);},180);}
 function rememberOpen(ref){var a=String(ref).split('~'),c=custRef(a[0]);if(c&&a.length>1)c._open=+a[1];}
-$('#custCard').addEventListener('input',function(e){var t=e.target,d=t.dataset;
+$('#custCard').addEventListener('input',function(e){var t=e.target,d=t.dataset;if((d.cg||d.cs)&&typeof t.value==='string'&&X.clean(t.value)!==t.value){var pos=t.selectionStart;t.value=X.clean(t.value);try{t.setSelectionRange(pos,pos);}catch(x){}}
   if(d.cs){var p=d.cs.split('|'),o=custRef(p[0]);if(!o||p[1]==='type'||p[1]==='layout')return;o[p[1]]=t.value;if(p[1]==='notes')smpSync(p[0]);if(d.limit)updateCounter(t);markDirty();custPreviewSoon(p[0]);
     if(p[1]==='title'){syncEx();var hd=t.closest('.cs').querySelector('.sub-h');if(hd)hd.innerHTML='Custom slide '+((store.custom||[]).indexOf(o)+1)+(o.title?' · <span style="font-weight:500">'+esc(o.title)+'</span>':'');}e.stopPropagation();}
   else if(d.cg){var q=d.cg.split('|'),o2=custRef(q[0]);if(!o2)return;if(+q[1]<0)o2.head[+q[2]]=t.value;else{o2.rows[+q[1]]=o2.rows[+q[1]]||[];o2.rows[+q[1]][+q[2]]=t.value;t.classList.toggle('smp',smpCell(o2,+q[1],+q[2],t.value));}smpSync(q[0]);markDirty();custPreviewSoon(q[0]);e.stopPropagation();}},true);
@@ -2945,7 +2951,7 @@ $('#custCard').addEventListener('click',function(e){var t=e.target.closest('butt
       if(o5.fixed){var ti=tcol.indexOf(true);if(ti!==2){var mv=function(r){var v=r.splice(ti,1)[0];r.splice(2,0,v);};mv(hd);body.forEach(mv);}hd[2]='Target';}
       body=body.filter(function(r){return r.some(function(x){return x!=='';});});g=[hd].concat(body);}
     o5.head=g[0];o5.rows=g.slice(1);if(!o5.rows.length)o5.rows=[o5.head.map(function(){return '';})];rememberOpen(d.csapply);markDirty();renderCustom();toast(X.isKG(o5.type)?'Pasted '+o5.rows.length+' KPIs and '+X.kgrid(o5,5).periods.length+' weeks'+(o5.fixed?' with one target per KPI':'')+'. Check the "Lower is better" column':'Pasted '+o5.rows.length+' rows');}});
-function tsvParse(txt){var cells=[],row=[],cur='',q=false;for(var i=0;i<txt.length;i++){var ch=txt[i];
+function tsvParse(txt){txt=X.clean(String(txt||''));var cells=[],row=[],cur='',q=false;for(var i=0;i<txt.length;i++){var ch=txt[i];
     if(q){if(ch==='"'){if(txt[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}
     else if(ch==='"'&&cur==='')q=true;else if(ch==='\t'){row.push(cur);cur='';}else if(ch==='\n'){row.push(cur);cells.push(row);row=[];cur='';}else cur+=ch;}
   row.push(cur);cells.push(row);return cells;}
