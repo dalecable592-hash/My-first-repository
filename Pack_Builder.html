@@ -651,11 +651,11 @@ table.kt input.in{min-width:64px}
 .lw .dv-k{position:absolute;left:7cqw;bottom:3.5cqw;font-size:.85cqw;letter-spacing:.25em;color:#c9c7d6}
 .lw .ag-c{display:flex;flex-direction:column;justify-content:center;gap:1.6cqw;padding:2.2cqw 2.6cqw}
 .lw .ag-in{margin:0;font-size:1.25cqw;color:#2a2733}
-.lw .ag{--k:1;display:grid;grid-auto-flow:column;gap:calc(1.4cqw * var(--k) * var(--k)) 4cqw;align-content:start;}
+.lw .agl{--k:1;display:grid;grid-auto-flow:column;gap:calc(1.4cqw * var(--k) * var(--k)) 4cqw;align-content:start;}
 .lw .ag-i{display:flex;align-items:center;gap:calc(1.3cqw * var(--k));min-width:0}.lw .ag-i .num{flex:none;width:calc(3cqw * var(--k));height:calc(3cqw * var(--k));border-radius:50%;background:var(--ba,#3aaa35);color:#fff;font-weight:700;font-size:calc(1.15cqw * var(--k));display:flex;align-items:center;justify-content:center}
 .lw .ag-i>div{min-width:0}.lw .ag-i b{display:block;font-size:calc(1.6cqw * var(--k));color:var(--bd,#1e1b3a);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lw .ag-i small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;font-size:calc(.95cqw * var(--k));color:#6e6c78;margin-top:.3cqw;line-height:1.35}
-.lw .ag.sec .ag-i b{font-size:calc(1.75cqw * var(--k))}
+.lw .agl.sec .ag-i b{font-size:calc(1.75cqw * var(--k))}
 .lw .kc{padding:.95cqw 1.3cqw 0;display:flex;flex-direction:column}
 .lw .kh{display:flex;justify-content:space-between;align-items:center;gap:.6cqw}
 .lw .kv{display:flex;justify-content:space-between;align-items:center;margin-top:.5cqw}
@@ -1302,7 +1302,7 @@ LWX.lastChg=function(c,D){var S=D.series[0];if(!S)return null;var ix=[];S.vals.f
 LWX.chgCell=function(c,D,j,v,p,raw){var t=LWX.chgTxt(c,v,p,raw,''),m=LWX.colMode(c,D,j);return {t:t,g:m==='x'?null:LWX.arrowG(t,m==='low')};};
 LWX.chgCol=function(c,D,r){var ix=[];for(var j=1;j<r.length;j++)if(LWX.pn(r[j])!=null)ix.push(j);if(ix.length<2)return {t:'–',g:null};var a=ix[ix.length-1],b=ix[ix.length-2];return LWX.chgCell(c,D,a,LWX.pn(r[a]),LWX.pn(r[b]),r[a]);};
 LWX.chgRow=function(c,D,n){var out=[];for(var j=1;j<n;j++){var ix=[];D.body.forEach(function(r,i){if(LWX.pn(r[j])!=null)ix.push(i);});if(ix.length<2){out.push({t:'–',g:null});continue;}var a=D.body[ix[ix.length-1]],b=D.body[ix[ix.length-2]];out.push(LWX.chgCell(c,D,j,LWX.pn(a[j]),LWX.pn(b[j]),a[j]));}return out;};
-LWX.chgHead=function(c){var l=c.cmpl&&c.cmpl!=='none'&&c.cmpl!=='vs previous'?c.cmpl:'';return 'Change'+(l?' '+l:'');};
+LWX.chgHead=function(c){var l=LWX.chgLbl(c);if(l==='vs previous')l='';return 'Change'+(l?' '+l:'');};
 LWX.isDark=function(hex){var h=String(hex||'').replace('#','');if(!/^[0-9a-f]{6}$/i.test(h))return false;var n=parseInt(h,16);return ((n>>16&255)*0.299+(n>>8&255)*0.587+(n&255)*0.114)/255<0.55;};
 LWX.bgOf=function(c){if(!c)return null;if(c.bgType==='col'&&/^#?[0-9a-f]{6}$/i.test(c.bgCol||''))return {col:String(c.bgCol).replace('#','').toUpperCase(),dark:LWX.isDark(c.bgCol)};
   if(c.bgType==='img'&&c.bgImg&&c.bgImg.data)return {img:c.bgImg.data,shade:c.bgShade||'',dark:c.bgShade==='dark'};return null;};
@@ -2499,7 +2499,7 @@ function dividerH(c){var sub=X.lines(c.notes).join(' '),M=store.meta;
 function agendaH(c){var A=X.agenda(store,c),it=A.items,intro=X.lines(c.notes).join(' ');
   if(!it.length)return cd(0.35,0.98,9.3,4.27,'<p class="none">Add slides to the pack and they are listed here.</p>',0.25,'pad');
   var cols=it.length>16?3:it.length>7?2:1,per=Math.ceil(it.length/cols),k=per<=3?1.45:per<=5?1.2:per>8?0.85:1;
-  return cd(0.35,0.98,9.3,4.27,(intro?'<p class="ag-in">'+esc(intro)+'</p>':'')+'<div class="ag'+(A.sections?' sec':'')+'" style="--k:'+k+';grid-template-columns:repeat('+cols+',minmax(0,1fr));grid-template-rows:repeat('+per+',auto)">'+
+  return cd(0.35,0.98,9.3,4.27,(intro?'<p class="ag-in">'+esc(intro)+'</p>':'')+'<div class="agl'+(A.sections?' sec':'')+'" style="--k:'+k+';grid-template-columns:repeat('+cols+',minmax(0,1fr));grid-template-rows:repeat('+per+',auto)">'+
     it.map(function(x,i){return '<div class="ag-i anim" style="--d:'+(0.25+i*0.05).toFixed(2)+'s"><span class="num">'+(i+1)+'</span><div><b>'+esc(x.t)+'</b>'+(x.sub.length?'<small>'+x.sub.map(esc).join(' \u00b7 ')+'</small>':'')+'</div></div>';}).join('')+'</div>',0.2,'pad ag-c');}
 function flowH(c,x0,y0,w,h,d0){var S=X.flowSteps(c),capH=c.caption?0.3:0,out='';d0=d0||0.3;
   if(!S.length)return cd(x0,y0,w,h,(c.caption?lbH(c.caption):'')+'<p class="none">Add the steps on the data entry page.</p>',d0,'pad');
