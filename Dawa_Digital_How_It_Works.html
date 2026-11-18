@@ -169,6 +169,11 @@ html:not(.js) .s{position:relative;height:900px;margin-bottom:30px;border-radius
 html:not(.js) .s.dark{background:var(--d)}
 html:not(.js) #ui{display:none}
 @media (max-width:1640px){html:not(.js) #deck{zoom:1.000}}@media (max-width:1480px){html:not(.js) #deck{zoom:0.900}}@media (max-width:1320px){html:not(.js) #deck{zoom:0.800}}@media (max-width:1160px){html:not(.js) #deck{zoom:0.700}}@media (max-width:1000px){html:not(.js) #deck{zoom:0.600}}@media (max-width:840px){html:not(.js) #deck{zoom:0.500}}@media (max-width:760px){html:not(.js) #deck{zoom:0.450}}@media (max-width:680px){html:not(.js) #deck{zoom:0.400}}@media (max-width:600px){html:not(.js) #deck{zoom:0.350}}@media (max-width:520px){html:not(.js) #deck{zoom:0.300}}@media (max-width:440px){html:not(.js) #deck{zoom:0.250}}@media (max-width:392px){html:not(.js) #deck{zoom:0.220}}@media (max-width:360px){html:not(.js) #deck{zoom:0.200}}
+/* ---- inside a preview frame: size by width and give the page a real height ---- */
+html.framed,html.framed body{height:auto;overflow:hidden}
+html.framed #wrap{position:relative;inset:auto;overflow:hidden;width:100%}
+html.framed #ui{position:absolute}
+html.framed #deck{position:absolute;left:0;top:0;transform-origin:0 0}
 /* ---- controls ---- */
 #ui{position:fixed;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:14px;padding:0 20px;color:#C9C7D6;font-size:14px;background:linear-gradient(transparent,rgba(0,0,0,.55));transition:opacity .4s;z-index:5}
 #ui.hide{opacity:0}
@@ -390,8 +395,11 @@ html:not(.js) #ui{display:none}
 <script>
 (function(){
 document.documentElement.classList.add('js');var deck=document.getElementById('deck'),S=[].slice.call(document.querySelectorAll('.s')),cur=0,timers=[];
-function fit(){var de=document.documentElement,w=window.innerWidth||de.clientWidth,h=window.innerHeight||de.clientHeight;if(!w||!h){setTimeout(fit,200);return;}deck.style.transform='scale('+Math.min(w/1600,h/900)+')';}
-window.addEventListener('resize',fit);window.addEventListener('load',fit);document.addEventListener('visibilitychange',fit);if(window.ResizeObserver)new ResizeObserver(fit).observe(document.documentElement);fit();setTimeout(fit,500);
+var wrap=document.getElementById('wrap'),framed=(function(){try{return window.self!==window.top;}catch(e){return true;}})();
+function fit(){var de=document.documentElement,w=window.innerWidth||de.clientWidth,h=window.innerHeight||de.clientHeight;if(!w){setTimeout(fit,200);return;}
+  var full=!!document.fullscreenElement,fr=(framed&&!full)||h<120,k=fr?w/1600:Math.min(w/1600,h/900);
+  de.classList.toggle('framed',fr);wrap.style.height=fr?Math.round(900*k)+'px':'';deck.style.transform='scale('+k+')';}
+window.addEventListener('resize',fit);document.addEventListener('fullscreenchange',fit);window.addEventListener('load',fit);document.addEventListener('visibilitychange',fit);if(window.ResizeObserver)new ResizeObserver(fit).observe(document.documentElement);fit();setTimeout(fit,500);
 function later(fn,ms){timers.push(setTimeout(fn,ms));}
 function clearT(){timers.forEach(clearTimeout);timers=[];}
 function show(i){if(i<0||i>=S.length)return;clearT();S[cur].classList.remove('on');cur=i;void S[cur].offsetWidth;S[cur].classList.add('on');
