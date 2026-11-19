@@ -867,6 +867,10 @@ tr.tgo td{background:#f6f7f4}tr.tgo input.in{font-size:12px;padding:4px 6px}
 #lockModal label.f{margin-top:10px}
 #lkIntro b{word-break:normal}
 #lkMsg{min-height:20px;font-size:12.5px;margin:10px 0 14px;color:var(--muted)}
+#rcMsg{min-height:20px;font-size:12.5px;margin:10px 0 14px;color:var(--muted)}#rcMsg.bad{color:#cf3b35}#rcMsg.ok{color:#16703f}
+.recst{margin-top:6px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.45;font-weight:400;color:var(--muted);border:1px solid var(--line);background:#fbfbfd}
+.recst b{color:var(--ink)}.recst.on{background:#eef8ec;border-color:#cfe9cb}.recst.on b{color:#16703f}.recst.off b{color:#9a6200}
+.recmgr{margin-top:8px;font-weight:400}.recmgr summary{cursor:pointer;font-size:13px;color:var(--muted)}.recbtns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
 #lkMsg.bad{color:#cf3b35}#lkMsg.ok{color:#16703f}
 .lkgen{font-family:ui-monospace,Consolas,monospace;letter-spacing:.04em}
 </style>
@@ -915,6 +919,14 @@ tr.tgo td{background:#f6f7f4}tr.tgo input.in{font-size:12px;padding:4px 6px}
         <label class="f">Top bar tag (optional)<input class="in" data-meta="toolTag" placeholder="e.g. Operations · Collections"></label>
         <label class="f">Title slide tagline (optional)<input class="in" data-meta="tagline" placeholder="e.g. Powered by your team"></label>
         <div class="f">Hide people’s names (for sharing)<label class="exl" style="margin-top:6px"><input type="checkbox" id="anonOn"> Show names as</label><input class="in" id="anonWord" placeholder="Agent" style="max-width:160px;margin-top:4px"><span class="hint" style="margin:4px 0 0">Names in the first column of slides ticked “Has people’s names”, action owners and those names anywhere in the text become Agent 1, Agent 2… in the slides, print and PowerPoint. Your data keeps the real names.</span></div>
+        <div class="f" id="recBox">Recovery key (if a passphrase is lost)<div class="recst" id="recStatus"></div>
+          <details class="recmgr"><summary>Manager options</summary><div class="recbtns">
+            <button type="button" class="btn sm" id="recNew">Create a recovery key</button>
+            <label class="btn sm" style="cursor:pointer">Use a recovery key file<input type="file" id="recFile" accept=".json,application/json" hidden></label>
+            <button type="button" class="btn sm" id="recTest">Test a recovery key</button>
+            <button type="button" class="btn sm" id="recBuilder">Download a blank builder with this key</button>
+            <button type="button" class="btn sm danger" id="recOff">Remove from this pack</button></div>
+            <span class="hint" style="margin:0">Create the key once and keep its file and master password safe. Give campaigns the blank builder with the key built in; packs loaded into it with Load previous pack pick the key up.</span></details></div>
         <label class="f">Footer text (optional, if no footer logo)<input class="in" data-meta="footText" placeholder="e.g. Confidential · Internal use"></label>
         <div class="f brandf">Campaign colours<div class="brandrow"><label class="bc">Main (dark)<input type="color" data-meta="brandDark" value="#1e1b3a"></label><label class="bc">Accent<input type="color" data-meta="brandAccent" value="#3aaa35"></label><button type="button" class="btn sm" id="brandReset">Reset</button></div><div class="brandsw" id="brandSw"></div><span class="hint" style="margin:0">Used for headings, the title and Thank you slides, chart colours and highlights. On target / close / below colours don't change.</span></div>
         </div><div class="imgrow"><div class="f">Logo (optional, PNG or JPG)<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="btn sm" style="cursor:pointer">Choose logo<input type="file" id="logoFile" accept="image/png,image/jpeg" hidden></label><button type="button" class="btn sm" id="logoClear">Remove logo</button></div><img id="logoPrev" alt="" hidden></div>
@@ -988,6 +1000,23 @@ tr.tgo td{background:#f6f7f4}tr.tgo input.in{font-size:12px;padding:4px 6px}
     <div class="mactions">
       <button class="btn" id="imCancel" type="button">Cancel</button>
       <button class="btn primary" id="imOk" type="button">Load data</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="recModal" hidden role="dialog" aria-modal="true" aria-labelledby="rcTitle">
+  <div class="mcard">
+    <div class="tick" style="background:#eaf6e8;color:#25213f">🗝️</div>
+    <h2 id="rcTitle">Create a recovery key</h2>
+    <p id="rcIntro"></p>
+    <label class="f" id="rcFileRow" hidden>Recovery key file<input class="in" type="file" id="rcFile" accept=".json,application/json"></label>
+    <label class="f"><span id="rcP1L">Master password</span><input class="in" type="password" id="rcP1" autocomplete="new-password" spellcheck="false"></label>
+    <label class="f" id="rcP2Row">Type it again<input class="in" type="password" id="rcP2" autocomplete="new-password" spellcheck="false"></label>
+    <label class="exl" style="margin-top:10px"><input type="checkbox" id="rcShow"> Show master password</label>
+    <div id="rcMsg"></div>
+    <div class="mactions">
+      <button class="btn" id="rcGen" type="button">Suggest one</button>
+      <button class="btn" id="rcCancel" type="button">Cancel</button>
+      <button class="btn primary" id="rcOk" type="button">Create &amp; download</button>
     </div>
   </div>
 </div>
@@ -1895,48 +1924,84 @@ if(typeof module!=='undefined'){module.exports=buildPackPptx;module.exports.LWX=
 var ORIGINAL='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
 
 /* ---------- passphrase lock (one passphrase per pack; can be changed with the current one) ----------
-   Saved files are a small unlock page holding the whole pack, gzipped and encrypted with
-   AES-256-GCM. The key comes from the passphrase via PBKDF2-SHA256 (600,000 rounds) with a
-   fresh random salt and IV on every save. The passphrase is kept only in memory. */
+   Saved files are a small unlock page holding the whole pack, gzipped and encrypted with AES-256-GCM under a fresh random
+   data key on every save. The data key is stored twice: locked with the passphrase (PBKDF2-SHA256, 600,000 rounds,
+   AES-256-GCM) and, when the pack has a recovery key, locked with the recovery key's public half (RSA-OAEP 3072, SHA-256).
+   The recovery key's private half lives only in the manager's recovery key file, itself locked with a master password
+   (PBKDF2-SHA256, 1,000,000 rounds, AES-256-GCM). The passphrase is kept only in memory.
+   Files saved before format 2 (key straight from the passphrase) still open and load. */
 var LOCK={pass:(typeof window.__lwUnlock==='string'&&window.__lwUnlock)?window.__lwUnlock:null};
-try{delete window.__lwUnlock;}catch(e){window.__lwUnlock=undefined;}
-var LOCK_ITER=600000;
+var REC_OPENED=!!window.__lwRecovered;
+try{delete window.__lwUnlock;delete window.__lwRecovered;}catch(e){window.__lwUnlock=undefined;window.__lwRecovered=undefined;}
+var LOCK_ITER=600000,REC_ITER=1000000;
 function lkB64(u8){var s='',C=0x8000;for(var i=0;i<u8.length;i+=C)s+=String.fromCharCode.apply(null,u8.subarray(i,i+C));return btoa(s);}
 function lkGzip(bytes){if(typeof CompressionStream==='undefined')return Promise.resolve({z:0,b:bytes});
   return new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer().then(function(ab){return {z:1,b:new Uint8Array(ab)};});}
-function lockHtml(html,pass,label){
+function recPubKey(R){return crypto.subtle.importKey('spki',impB64(R.pub),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);}
+function lockHtml(html,pass,label,rec){
   if(!window.crypto||!crypto.subtle)return Promise.reject(new Error('this browser has no encryption support. Use Edge or Chrome'));
-  var enc=new TextEncoder(),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),zc;
-  return lkGzip(enc.encode(html)).then(function(c){zc=c;return crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);})
-    .then(function(b){return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:LOCK_ITER,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['encrypt']);})
+  var enc=new TextEncoder(),dek=crypto.getRandomValues(new Uint8Array(32)),iv=crypto.getRandomValues(new Uint8Array(12)),salt=crypto.getRandomValues(new Uint8Array(16)),piv=crypto.getRandomValues(new Uint8Array(12)),zc,out={v:2};
+  return lkGzip(enc.encode(html)).then(function(c){zc=c;out.z=c.z;return crypto.subtle.importKey('raw',dek,{name:'AES-GCM'},false,['encrypt']);})
     .then(function(k){return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,zc.b);})
-    .then(function(ct){return lockPage({v:1,it:LOCK_ITER,z:zc.z,s:lkB64(salt),i:lkB64(iv),d:lkB64(new Uint8Array(ct))},label);});}
+    .then(function(ct){out.i=lkB64(iv);out.d=lkB64(new Uint8Array(ct));return crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);})
+    .then(function(b){return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:LOCK_ITER,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['encrypt']);})
+    .then(function(k){return crypto.subtle.encrypt({name:'AES-GCM',iv:piv},k,dek);})
+    .then(function(w){out.p={s:lkB64(salt),it:LOCK_ITER,i:lkB64(piv),c:lkB64(new Uint8Array(w))};
+      if(!rec||!rec.pub||!rec.kid)return null;
+      return recPubKey(rec).then(function(pk){return crypto.subtle.encrypt({name:'RSA-OAEP'},pk,dek);}).then(function(rw){out.r={k:rec.kid,c:lkB64(new Uint8Array(rw))};});})
+    .then(function(){dek.fill(0);return lockPage(out,label);},function(err){dek.fill(0);throw err;});}
 function LW_UNLOCK(){
-  var M=JSON.parse(document.getElementById('lk').textContent),f=document.getElementById('f'),p=document.getElementById('p'),m=document.getElementById('m'),b=document.getElementById('b');
+  var M=JSON.parse(document.getElementById('lk').textContent),f=document.getElementById('f'),p=document.getElementById('p'),m=document.getElementById('m'),b=document.getElementById('b'),enc=new TextEncoder();
   function ub(s){var x=atob(s),u=new Uint8Array(x.length);for(var i=0;i<x.length;i++)u[i]=x.charCodeAt(i);return u;}
+  function kek(pw,salt,it){return crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']).then(function(k){return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:it,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);});}
+  function gcm(k,iv,ct,why){return crypto.subtle.decrypt({name:'AES-GCM',iv:iv},k,ct).catch(function(){throw new Error(why);});}
+  function body(raw){return crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['decrypt']).then(function(k){return gcm(k,ub(M.i),ub(M.d),'DAMAGED');});}
+  function show(pt,pw){return (M.z?new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text():Promise.resolve(new TextDecoder().decode(pt)))
+    .then(function(html){if(pw)window.__lwUnlock=pw;else window.__lwRecovered=1;document.open();document.write(html);document.close();});}
+  function why(err){return err.message==='DAMAGED'?'The file is damaged and can’t be opened.':'The file couldn’t be opened: '+err.message;}
   if(!window.crypto||!crypto.subtle||(M.z&&typeof DecompressionStream==='undefined')){m.className='err';m.textContent='This browser can’t unlock the file. Open it in Microsoft Edge or Google Chrome.';b.disabled=true;p.disabled=true;return;}
   p.focus();
   f.onsubmit=function(e){e.preventDefault();var pw=p.value;if(!pw){p.focus();return;}
-    b.disabled=true;m.className='';m.textContent='Unlocking…';var enc=new TextEncoder();
-    crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey'])
-      .then(function(k){return crypto.subtle.deriveKey({name:'PBKDF2',salt:ub(M.s),iterations:M.it,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);})
-      .then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:ub(M.i)},k,ub(M.d)).catch(function(){throw new Error('BADPASS');});})
-      .then(function(pt){return M.z?new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text():new TextDecoder().decode(pt);})
-      .then(function(html){window.__lwUnlock=pw;document.open();document.write(html);document.close();})
-      .catch(function(err){b.disabled=false;m.className='err';m.textContent=err.message==='BADPASS'?'That passphrase isn’t right. Check it and try again.':'The file couldn’t be opened: '+err.message;p.select();});};}
+    b.disabled=true;m.className='';m.textContent='Unlocking…';
+    (M.v===2?kek(pw,ub(M.p.s),M.p.it).then(function(k){return gcm(k,ub(M.p.i),ub(M.p.c),'BADPASS');}).then(body)
+            :kek(pw,ub(M.s),M.it).then(function(k){return gcm(k,ub(M.i),ub(M.d),'BADPASS');}))
+      .then(function(pt){return show(pt,pw);})
+      .catch(function(err){b.disabled=false;m.className='err';m.textContent=err.message==='BADPASS'?'That passphrase isn’t right. Check it and try again.':why(err);p.select();});};
+  /* a lost passphrase: a manager opens the file with the recovery key file and its master password */
+  var rl=document.getElementById('rl'),rf=document.getElementById('rf');if(!rl||!rf)return;
+  if(!M.r){rl.onclick=function(){m.className='';m.textContent='This file was saved without a recovery key, so only its passphrase can open it.';};return;}
+  rl.onclick=function(){rf.hidden=!rf.hidden;if(!rf.hidden)document.getElementById('rfile').focus();};
+  var rp=document.getElementById('rpw'),rb=document.getElementById('rb'),rm=document.getElementById('rm'),key=M.r.k.replace(/(.{4})(?=.)/g,'$1 ');document.getElementById('rkid').textContent=key;
+  rp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();rb.click();}};
+  rb.onclick=function(){var fl=document.getElementById('rfile').files,file=fl&&fl[0],pw=rp.value;
+    if(!file){rm.className='err';rm.textContent='Choose the recovery key file first.';return;}if(!pw){rp.focus();return;}
+    rb.disabled=true;rm.className='';rm.textContent='Unlocking with the recovery key… (a few seconds)';
+    file.text().then(function(t){var R;try{R=JSON.parse(t);}catch(x){R=null;}
+        if(!R||R.kind!=='pack-builder-recovery-key'||!R.c||!R.s||!R.i)throw new Error('NOTKEY');if(R.kid!==M.r.k)throw new Error('OTHERKEY');
+        return kek(pw,ub(R.s),R.it).then(function(k){return gcm(k,ub(R.i),ub(R.c),'BADMASTER');});})
+      .then(function(pk){return crypto.subtle.importKey('pkcs8',pk,{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);})
+      .then(function(k){return crypto.subtle.decrypt({name:'RSA-OAEP'},k,ub(M.r.c)).catch(function(){throw new Error('OTHERKEY');});})
+      .then(body).then(function(pt){return show(pt,null);})
+      .catch(function(err){rb.disabled=false;rm.className='err';rm.textContent=err.message==='BADMASTER'?'That master password isn’t right for this recovery key.':err.message==='NOTKEY'?'That file isn’t a recovery key.':err.message==='OTHERKEY'?'That recovery key doesn’t match this file. It needs key '+key+'.':why(err);});};}
 function lockPage(meta,label){
   var e=function(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
   return '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+e(label)+' · locked</title>'+
-  '<style>*{box-sizing:border-box}html,body{margin:0;height:100%}body{display:grid;place-items:center;padding:16px;font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:#1e1b3a;'+
+  '<style>*{box-sizing:border-box}html,body{margin:0;min-height:100%}body{display:grid;place-items:center;padding:16px;font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:#1e1b3a;'+
   'background:radial-gradient(ellipse at 50% 30%,#36306a,#1a1733 70%)}.c{background:#fff;border-radius:20px;padding:30px 28px;width:100%;max-width:420px;box-shadow:0 30px 80px rgba(5,4,20,.45);border-top:6px solid #3aaa35}'+
   '.k{width:48px;height:48px;border-radius:50%;background:#eaf6e8;display:grid;place-items:center;font-size:22px;margin-bottom:12px}h1{margin:0;font-size:24px;color:#25213f}'+
   '.s{color:#5f5c70;margin:4px 0 20px;font-size:14px}label{display:block;font-size:12.5px;font-weight:600;color:#5f5c70;margin-bottom:6px}'+
   'input{width:100%;font:inherit;padding:11px 13px;border:1px solid #dcdbe5;border-radius:10px;background:#fafafc}input:focus{outline:none;border-color:#3aaa35;box-shadow:0 0 0 3px rgba(58,170,53,.18)}'+
-  'button{margin-top:14px;width:100%;font:inherit;font-weight:600;padding:11px;border:0;border-radius:10px;background:#25213f;color:#fff;cursor:pointer}button:disabled{opacity:.6;cursor:default}'+
-  '#m{min-height:22px;margin-top:12px;font-size:13.5px;color:#5f5c70}#m.err{color:#cf3b35}.f{margin-top:18px;font-size:12px;color:#9896a6}</style></head>'+
-  '<body><form class="c" id="f" autocomplete="off"><div class="k">🔒</div><h1>'+e(label)+'</h1><p class="s">This file is locked. Enter the passphrase to open it.</p>'+
-  '<label for="p">Passphrase</label><input id="p" type="password" autocomplete="current-password" spellcheck="false"><button id="b" type="submit">Unlock</button><div id="m" role="status"></div>'+
-  '<div class="f">Everything stays on your computer. Opens in Microsoft Edge or Google Chrome.</div></form>'+
+  'input[type=file]{padding:8px;font-size:13px}button{margin-top:14px;width:100%;font:inherit;font-weight:600;padding:11px;border:0;border-radius:10px;background:#25213f;color:#fff;cursor:pointer}button:disabled{opacity:.6;cursor:default}'+
+  '#m,#rm{min-height:22px;margin-top:12px;font-size:13.5px;color:#5f5c70}#m.err,#rm.err{color:#cf3b35}.f{margin-top:18px;font-size:12px;color:#9896a6}'+
+  'button.lnk{width:auto;margin:6px 0 0;padding:0;background:none;color:#5f5c70;font-weight:500;font-size:13px;text-decoration:underline}'+
+  '#rf{margin-top:16px;padding-top:16px;border-top:1px solid #ecebf1}#rf p{margin:0 0 12px;font-size:13.5px;color:#5f5c70}#rf label{margin-top:10px}#rkid{font-weight:700;color:#25213f;white-space:nowrap}</style></head>'+
+  '<body><div class="c"><form id="f" autocomplete="off"><div class="k">🔒</div><h1>'+e(label)+'</h1><p class="s">This file is locked. Enter the passphrase to open it.</p>'+
+  '<label for="p">Passphrase</label><input id="p" type="password" autocomplete="current-password" spellcheck="false"><button id="b" type="submit">Unlock</button><div id="m" role="status"></div></form>'+
+  '<button type="button" class="lnk" id="rl">Forgotten the passphrase?</button>'+
+  '<div id="rf" hidden><p>A manager with the recovery key can open it: choose the recovery key file (key <span id="rkid"></span>) and type its master password.</p>'+
+  '<label for="rfile">Recovery key file</label><input id="rfile" type="file" accept=".json,application/json">'+
+  '<label for="rpw">Master password</label><input id="rpw" type="password" autocomplete="off" spellcheck="false"><button id="rb" type="button">Unlock with the recovery key</button><div id="rm" role="status"></div></div>'+
+  '<div class="f">Everything stays on your computer. Opens in Microsoft Edge or Google Chrome.</div></div>'+
   '<script id="lk" type="application/json">'+JSON.stringify(meta)+'<\/script><script>('+LW_UNLOCK.toString()+')();<\/script></body></html>';}
 function lkSuggest(){var a='abcdefghjkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint8Array(16)),o=[];for(var g=0;g<4;g++){var t='';for(var i=0;i<4;i++)t+=a[r[g*4+i]%a.length];o.push(t);}return o.join('-');}
 var lkResolve=null,lkMode='set';
@@ -1944,7 +2009,8 @@ function askPass(mode){lkMode=mode==='change'?'change':'set';var ch=lkMode==='ch
   $('#lkTitle').textContent=ch?'Change the passphrase':'Set the passphrase';
   $('#lkIntro').innerHTML=ch
     ?'Enter the current passphrase, then the new one. This file is saved again straight away with the new passphrase. <b>Copies you saved before stay locked with the old one</b>, so delete or replace them if the old passphrase may have got out.'
-    :'Files must be locked before they can be saved. Everyone opening a saved file will need this passphrase. <b>It can\u2019t be recovered if it\u2019s lost</b>, so keep a note of it somewhere safe. You can change it later from the lock badge at the top.';
+    :(REC_OPENED?'<b>This pack was opened with the recovery key.</b> Set a new passphrase, then give it to the pack\u2019s owner. ':'')+'Files must be locked before they can be saved. Everyone opening a saved file will need this passphrase. '+
+     (store.meta.recovery&&store.meta.recovery.kid?'If it\u2019s lost, a manager with the recovery key can still open the file, but keep a note of it somewhere safe.':'<b>It can\u2019t be recovered if it\u2019s lost</b>, so keep a note of it somewhere safe.')+' You can change it later from the lock badge at the top.';
   $('#lkCurRow').hidden=!ch;$('#lkP1L').textContent=ch?'New passphrase':'Passphrase';$('#lkOk').textContent=ch?'Change & save':'Set & save';
   return new Promise(function(res){lkResolve=res;$('#lkCur').value='';$('#lkP1').value='';$('#lkP2').value='';$('#lkShow').checked=false;lkShowPw(false);lkCheck();
   $('#lockModal').hidden=false;setTimeout(function(){(ch?$('#lkCur'):$('#lkP1')).focus();},30);});}
@@ -1968,17 +2034,18 @@ function changePass(){if(!LOCK.pass){toast('You\u2019ll set the passphrase the f
 /* ---------- Load previous pack: read the data out of an earlier saved file (locked or not) ---------- */
 var IMP={file:null,meta:null,html:null};
 function impB64(s){var x=atob(s),u=new Uint8Array(x.length);for(var i=0;i<x.length;i++)u[i]=x.charCodeAt(i);return u;}
-function impUnlock(M,pw){var enc=new TextEncoder();
-  return crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey'])
-    .then(function(k){return crypto.subtle.deriveKey({name:'PBKDF2',salt:impB64(M.s),iterations:M.it,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);})
-    .then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:impB64(M.i)},k,impB64(M.d)).catch(function(){throw new Error('BADPASS');});})
-    .then(function(pt){return M.z?new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text():new TextDecoder().decode(pt);});}
+function impUnlock(M,pw){var enc=new TextEncoder(),kd=function(s,it){return crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']).then(function(k){return crypto.subtle.deriveKey({name:'PBKDF2',salt:impB64(s),iterations:it,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);});};
+  var pt=M.v===2&&M.p?kd(M.p.s,M.p.it).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:impB64(M.p.i)},k,impB64(M.p.c)).catch(function(){throw new Error('BADPASS');});})
+      .then(function(raw){return crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['decrypt']);}).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:impB64(M.i)},k,impB64(M.d));})
+    :kd(M.s,M.it).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:impB64(M.i)},k,impB64(M.d)).catch(function(){throw new Error('BADPASS');});});
+  return pt.then(function(p){return M.z?new Response(new Blob([p]).stream().pipeThrough(new DecompressionStream('gzip'))).text():new TextDecoder().decode(p);});}
 function impData(html){var m=/<script id="lw-data" type="application\/json">([\s\S]*?)<\/script>/.exec(html);if(!m)throw new Error('NODATA');var d=JSON.parse(m[1]);if(!d||typeof d!=='object'||!d.meta)throw new Error('NODATA');return d;}
 function impMsg(t,err){var m=$('#imMsg');m.textContent=t||'';m.style.color=err?'#d64545':'#6e6c78';m.style.marginTop=t?'10px':'0';}
-function impApply(d,pw){var when=d.meta&&d.meta.date?X.long(d.meta.date):'';store=d;normStore();
+function impApply(d,pw){var when=d.meta&&d.meta.date?X.long(d.meta.date):'',R0=store&&store.meta&&store.meta.recovery,rk='';store=d;normStore();
+  if(R0&&R0.kid&&(!store.meta.recovery||store.meta.recovery.kid!==R0.kid)){store.meta.recovery=R0;rk=' It now uses this builder\u2019s recovery key.';}
   if(pw&&!LOCK.pass){LOCK.pass=pw;updateLockPill();}
   $('#impModal').hidden=true;renderAll();if(typeof showLogo==='function')showLogo();if(typeof brandSync==='function')brandSync();if(typeof showPhoto==='function')showPhoto();if(typeof showCover==='function'){showCover();showEnd();}markDirty();window.scrollTo(0,0);
-  toast('Loaded '+(d.meta.client||'the pack')+(when?' · '+when:'')+'. Update the numbers, then save a new file');}
+  recStatus();toast('Loaded '+(d.meta.client||'the pack')+(when?' · '+when:'')+'.'+rk+' Update the numbers, then save a new file');}
 function updateLockPill(){var lp=$('#lockPill');if(!lp)return;if(LOCK.pass){lp.textContent='🔒 Locked';lp.className='pill ok';lp.title='Saved copies are locked with the passphrase. Click to change it.';}
   else{lp.textContent='🔓 Not locked yet';lp.className='pill warn';lp.title='You’ll set the passphrase on the first save';}}
 var $=function(s,r){return (r||document).querySelector(s);};
@@ -2000,6 +2067,7 @@ function safeSlide(o,top){if(!o||typeof o!=='object')return o;
   return o;}
 function safeMeta(M){if(!M||typeof M!=='object')return;['logo','photo','foot','cover','endImg'].forEach(function(k){var v=M[k];if(v==null)return;if(typeof v!=='object'||!okImg(v.data)){delete M[k];return;}if(v.sq!=null&&!okImg(v.sq))delete v.sq;});
   ['brandDark','brandAccent'].forEach(function(k){if(M[k]!=null&&M[k]!==''&&!okHex(M[k]))delete M[k];});
+  if(M.recovery!=null&&!(typeof M.recovery==='object'&&/^[A-Za-z0-9+\/=]{300,3000}$/.test(String(M.recovery.pub||''))&&/^[0-9A-F]{16}$/.test(String(M.recovery.kid||''))))delete M.recovery;
   if(M.acols!=null)M.acols=Array.isArray(M.acols)?M.acols.filter(function(a){return a&&typeof a==='object'&&/^[A-Za-z0-9_-]{1,30}$/.test(String(a.k||''));}):[];
   var okKey=function(k){return typeof k==='string'&&/^(c:[A-Za-z0-9_-]{1,40}|[A-Za-z]{1,20})$/.test(k);};
   if(M.order!=null)M.order=Array.isArray(M.order)?M.order.filter(okKey):[];
@@ -2304,7 +2372,7 @@ function save(quiet){
   var prev=store.meta.savedAt,name=fileName(),html;store.meta.savedAt=new Date().toISOString();
   var seq0=editSeq;try{html=buildFile();}catch(err){store.meta.savedAt=prev;toast('Could not build the file: '+err.message);return Promise.resolve(false);}
   saving=true;toast('Locking the file\u2026');
-  return lockHtml(html,LOCK.pass,(store.meta.client||'Pack')+' '+(store.meta.pack||'WBR')+(store.meta.date?' \u00b7 '+X.long(store.meta.date):'')).then(function(locked){
+  return lockHtml(html,LOCK.pass,(store.meta.client||'Pack')+' '+(store.meta.pack||'WBR')+(store.meta.date?' \u00b7 '+X.long(store.meta.date):''),store.meta.recovery).then(function(locked){
     saving=false;download(locked,name);var late=editSeq!==seq0;if(!late){dirty=false;dirtySince=0;$('#nudge').hidden=true;}updateStatus();
     if(late){toast('Saved and locked '+name+', but changes made while it was locking aren\u2019t in it. Save again to include them.');if(quiet===true)return true;}
     if(quiet===true){toast('Saved and locked '+name);return true;}
@@ -2319,6 +2387,87 @@ $('#lkGen').addEventListener('click',function(){var g=lkSuggest();$('#lkP1').val
 $('#lkCancel').addEventListener('click',function(){var ch=lkMode==='change';lkClose(null);toast(ch?'Passphrase not changed.':'Not saved. A passphrase is needed before the file can be saved.');});
 $('#lkOk').addEventListener('click',lkSubmit);
 $('#saveBtn').addEventListener('click',function(){smpGate('save',function(){save();});});
+/* ---------- recovery key (manager options in Pack details) ---------- */
+var RCM={mode:'new',busy:false},recOffArm=0;
+function recShow(k){return String(k||'').replace(/(.{4})(?=.)/g,'$1 ');}
+function recKid(u8){return crypto.subtle.digest('SHA-256',u8).then(function(h){return Array.prototype.map.call(new Uint8Array(h).subarray(0,8),function(x){return ('0'+x.toString(16)).slice(-2);}).join('').toUpperCase();});}
+function recStatus(){var R=store.meta.recovery,on=!!(R&&R.kid),el=$('#recStatus');if(!el)return;el.className='recst '+(on?'on':'off');
+  el.innerHTML=on?'<b>On</b> \u00b7 key '+esc(recShow(R.kid))+(R.at?' \u00b7 added '+esc(X.long(String(R.at).slice(0,10))):'')+'<br>If a passphrase is lost, a manager with the recovery key file and its master password can open packs saved from now on.'
+    :'<b>Off</b><br>If a passphrase is lost, nobody can open the pack. A manager can turn this on under Manager options.';
+  $('#recBuilder').disabled=!on;$('#recOff').disabled=!on;}
+/* a recovery key file: kind, the public half and its fingerprint must agree */
+function recReadFile(file){return file.text().then(function(t){var R;try{R=JSON.parse(t);}catch(x){R=null;}
+    if(!R||R.kind!=='pack-builder-recovery-key'||typeof R.pub!=='string'||!/^[0-9A-F]{16}$/.test(String(R.kid||''))||!R.c||!R.s||!R.i)throw new Error('NOTKEY');
+    return recKid(impB64(R.pub)).then(function(k){if(k!==R.kid)throw new Error('NOTKEY');return recPubKey(R);}).then(function(){return R;},function(e){throw new Error('NOTKEY');});});}
+function recPrivate(R,pw){return crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey'])
+  .then(function(b){return crypto.subtle.deriveKey({name:'PBKDF2',salt:impB64(R.s),iterations:R.it,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['decrypt']);})
+  .then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:impB64(R.i)},k,impB64(R.c)).catch(function(){throw new Error('BADMASTER');});})
+  .then(function(pk){return crypto.subtle.importKey('pkcs8',pk,{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);});}
+function rcSuggest(){var a='abcdefghjkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint8Array(20)),o=[];for(var g=0;g<5;g++){var t='';for(var i=0;i<4;i++)t+=a[r[g*4+i]%a.length];o.push(t);}return o.join('-');}
+function rcShowPw(on){$('#rcP1').type=$('#rcP2').type=on?'text':'password';}
+function rcCheck(){var a=$('#rcP1').value,b=$('#rcP2').value,m=$('#rcMsg'),ok=false;
+  if(RCM.mode==='test'){var f=$('#rcFile').files&&$('#rcFile').files[0];ok=!!(f&&a);if(!RCM.busy&&!/bad|ok/.test(m.className)){m.className='';m.textContent=ok?'':'Choose the file, then type its master password.';}}
+  else if(!a){m.className='';m.textContent='At least 14 characters. The suggested one (five random groups) works well.';}
+  else if(a.length<14){m.className='bad';m.textContent='Too short: use at least 14 characters.';}
+  else if(!b){m.className='';m.textContent='Now type it again to confirm.';}
+  else if(a!==b){m.className='bad';m.textContent='The two passwords don\u2019t match.';}
+  else{ok=true;m.className='ok';m.textContent='Matches.';}
+  $('#rcOk').disabled=!ok||RCM.busy;return ok;}
+function recOpen(mode){if(!window.crypto||!crypto.subtle){toast('This browser has no encryption support. Use Microsoft Edge or Google Chrome.');return;}
+  RCM.mode=mode;RCM.busy=false;var nw=mode==='new',R=store.meta.recovery;
+  $('#rcTitle').textContent=nw?'Create a recovery key':'Test a recovery key';
+  $('#rcIntro').innerHTML=nw?(R&&R.kid?'<b>This pack already has recovery key '+esc(recShow(R.kid))+'.</b> A new key replaces it for packs saved from now on; copies saved before still need the old key. ':'')+
+      'The recovery key can open any pack saved with it, if a passphrase is lost. You get a small file to keep, and it only works with the <b>master password</b> you set here. '+
+      '<b>Keep the two safe and apart</b>, for example the password in the company password manager and the file on a secure drive. If both are lost, the key can\u2019t be rebuilt.'
+    :'Choose the recovery key file and type its master password, to check they work'+(R&&R.kid?' and match this pack\u2019s key ('+esc(recShow(R.kid))+')':'')+'.';
+  $('#rcFileRow').hidden=nw;$('#rcP2Row').hidden=!nw;$('#rcGen').hidden=!nw;$('#rcOk').textContent=nw?'Create & download':'Test';
+  $('#rcFile').value='';$('#rcP1').value='';$('#rcP2').value='';$('#rcShow').checked=false;rcShowPw(false);$('#rcMsg').className='';rcCheck();
+  $('#recModal').hidden=false;setTimeout(function(){(nw?$('#rcP1'):$('#rcFile')).focus();},30);}
+function recCreate(pw){RCM.busy=true;rcCheck();var m=$('#rcMsg');m.className='';m.textContent='Creating the key\u2026 (a few seconds)';
+  var enc=new TextEncoder(),kp,pub,kid,salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  return crypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:3072,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['encrypt','decrypt'])
+    .then(function(k){kp=k;return crypto.subtle.exportKey('spki',k.publicKey);})
+    .then(function(sp){pub=new Uint8Array(sp);return recKid(pub);})
+    .then(function(k){kid=k;return crypto.subtle.exportKey('pkcs8',kp.privateKey);})
+    .then(function(pk){var pu=new Uint8Array(pk);return crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey'])
+      .then(function(b){return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:REC_ITER,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['encrypt']);})
+      .then(function(k){return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,pu);}).then(function(c){pu.fill(0);return c;});})
+    .then(function(c){var at=new Date().toISOString(),F={kind:'pack-builder-recovery-key',v:1,
+        note:'Recovery key for packs saved with the pack builder. It only works with its master password. Keep this file and the password safe, and apart.',
+        kid:kid,created:at,alg:'RSA-OAEP 3072 SHA-256',pub:lkB64(pub),it:REC_ITER,s:lkB64(salt),i:lkB64(iv),c:lkB64(new Uint8Array(c))};
+      download(JSON.stringify(F,null,1),'Recovery_key_'+kid.slice(0,8)+'.json','application/json');
+      store.meta.recovery={kid:kid,pub:F.pub,at:at};markDirty();recStatus();RCM.busy=false;$('#recModal').hidden=true;
+      toast('Recovery key '+recShow(kid)+' created and downloaded. Keep the file and the master password safe.');})
+    .catch(function(err){RCM.busy=false;rcCheck();m.className='bad';m.textContent='The key couldn\u2019t be created: '+err.message;});}
+function recTest(file,pw){RCM.busy=true;rcCheck();var m=$('#rcMsg');m.className='';m.textContent='Checking\u2026 (a few seconds)';
+  return recReadFile(file).then(function(R){return recPrivate(R,pw).then(function(){return R;});})
+    .then(function(R){RCM.busy=false;var cur=store.meta.recovery;m.className='ok';
+      m.textContent='It works: the master password is right for key '+recShow(R.kid)+'.'+(cur&&cur.kid?(cur.kid===R.kid?' It matches this pack\u2019s key.':' But this pack uses a different key ('+recShow(cur.kid)+').'):' This pack has no recovery key yet.');rcCheck();})
+    .catch(function(err){RCM.busy=false;m.className='bad';m.textContent=err.message==='BADMASTER'?'That master password isn\u2019t right for this recovery key.':err.message==='NOTKEY'?'That file isn\u2019t a recovery key from this tool.':'The key couldn\u2019t be checked: '+err.message;rcCheck();});}
+/* a blank builder with the key built in, to hand out to campaigns */
+function recBuilder(){var R=store.meta.recovery,M=store.meta;if(!R||!R.kid){toast('Create or add a recovery key first.');return;}
+  var blank={meta:{client:'',pack:M.pack||'WBR',date:'',preparedBy:'',sendTo:'',amber:5,recovery:{kid:R.kid,pub:R.pub,at:R.at}},actions:[],custom:[]};
+  ['toolName','toolTag'].forEach(function(k){if(M[k])blank.meta[k]=M[k];});
+  var json=JSON.stringify(blank).replace(/</g,'\\u003c'),re=/(<script id="lw-data" type="application\/json">)[\s\S]*?(<\/script>)/;
+  download(ORIGINAL.replace(re,function(m,a,b){return a+json+b;}),String(M.toolName||'Pack builder').trim().replace(/[^\w-]+/g,'_')+'_with_recovery_key.html','text/html');
+  toast('Blank builder downloaded with recovery key '+recShow(R.kid)+'. Give this copy to the campaigns.');}
+$('#recNew').addEventListener('click',function(){recOpen('new');});
+$('#recTest').addEventListener('click',function(){recOpen('test');});
+$('#recBuilder').addEventListener('click',recBuilder);
+$('#recOff').addEventListener('click',function(){if(Date.now()-recOffArm>5000){recOffArm=Date.now();toast('Click Remove again to turn the recovery key off for this pack. Packs saved after that can only be opened with their passphrase.');return;}
+  recOffArm=0;delete store.meta.recovery;markDirty();recStatus();toast('Recovery key removed from this pack. Copies saved before still have it.');});
+$('#recFile').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  recReadFile(f).then(function(R){store.meta.recovery={kid:R.kid,pub:R.pub,at:new Date().toISOString()};markDirty();recStatus();toast('Recovery key '+recShow(R.kid)+' added. Packs saved from now on can be opened with it.');})
+    .catch(function(err){toast(err.message==='NOTKEY'?'That file isn\u2019t a recovery key from this tool':'That file couldn\u2019t be read');});});
+['rcP1','rcP2'].forEach(function(id){$('#'+id).addEventListener('input',function(){$('#rcMsg').className='';rcCheck();});});
+$('#rcFile').addEventListener('change',function(){$('#rcMsg').className='';rcCheck();});
+$('#rcShow').addEventListener('change',function(e){rcShowPw(e.target.checked);});
+$('#rcGen').addEventListener('click',function(){var g=rcSuggest();$('#rcP1').value=g;$('#rcP2').value=g;$('#rcShow').checked=true;rcShowPw(true);rcCheck();});
+$('#rcCancel').addEventListener('click',function(){if(!RCM.busy)$('#recModal').hidden=true;});
+$('#rcOk').addEventListener('click',function(){if(RCM.busy||!rcCheck())return;var pw=$('#rcP1').value;if(RCM.mode==='new')recCreate(pw);else recTest($('#rcFile').files[0],pw);});
+$('#rcP2').addEventListener('keydown',function(e){if(e.key==='Enter')$('#rcOk').click();});
+recStatus();
+if(REC_OPENED){updateLockPill();setTimeout(function(){toast('Opened with the recovery key. When you save, set a new passphrase and give it to the pack\u2019s owner.');},900);}
 $('#closeModal').addEventListener('click',function(){$('#saveModal').hidden=true;});
 $('#modalView').addEventListener('click',function(){$('#saveModal').hidden=true;submit();});
 $('#nudgeSave').addEventListener('click',function(){save();});
