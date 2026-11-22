@@ -1182,7 +1182,7 @@ var LWX={
   num:function(v){return (v==null||v===''||isNaN(v))?null:+v;},
   /* strip a list marker from the start of a line: a bullet sign, a dash that isn't a minus sign in front of a number,
      a single * (not **bold**), or "1." / "2)" followed by a space. "2.5% uplift" and "-3% vs last year" are left as they are. */
-  unbullet:function(x){return String(x==null?'':x).replace(/^\s*(?:[•·▪●◦‣]\s*|[-–—](?![\d.,])\s*|\*(?!\*)\s*|\d{1,3}[.)](?:\s+|$))/,'');},
+  unbullet:function(x){return String(x==null?'':x).replace(/^\s*(?:[•·▪●◦‣]\s*|[-–—](?![\d.,])\s*|\*(?!\*)\s*|\d{1,3}[.)](?:\s+|$|(?=[A-Za-z])))/,'');},
   lines:function(t){return String(t||'').split(/\r?\n/).map(function(x){return LWX.unbullet(x).trim();}).filter(Boolean);},
   MONL:['January','February','March','April','May','June','July','August','September','October','November','December'],
   long:function(iso){if(!iso)return '';var p=iso.split('-');return ('0'+(+p[2])).slice(-2)+' '+LWX.MONL[+p[1]-1]+' '+p[0];},
@@ -1247,6 +1247,7 @@ LWX.agenda=function(store,self){var M=store.meta||{},EX=M.exclude||{},C={};(stor
 LWX.dividerNo=function(store,c){var M=store.meta||{},EX=M.exclude||{},n=0,hit=0;LWX.order(M,store.custom).forEach(function(k){if(EX[k]||k.indexOf('c:')!==0)return;var d=(store.custom||[]).filter(function(x){return x&&'c:'+x.id===k;})[0];if(d&&d.type==='divider'){n++;if(d===c)hit=n;}});return hit||1;};
 /* hide people's names: a copy of the pack where names (first column of slides marked "Has people's names", action owners)
    become "Agent 1, Agent 2..." everywhere they appear, numbered in slide order so each person keeps one number */
+LWX.ANON_STOP=/^(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|will|mark|bill|grace|hope|joy|dawn|faith|rose|ray|sunny|summer|autumn|winter|spring|target|total|team|week|month|year)$/i;
 LWX.anonStore=function(st){var S=JSON.parse(JSON.stringify(st)),M=S.meta||{},word=String(M.anonWord||'').trim()||'Agent',map={},list=[],add=function(n){n=String(n==null?'':n).trim();if(n.length<2)return;var k=n.toLowerCase();if(!map[k]){map[k]=word+' '+(list.length+1);list.push(n);}};
   var C={};(S.custom||[]).forEach(function(c){if(c&&c.id)C['c:'+c.id]=c;});
   var units=function(c){return LWX.multi(c)?(c.panels||[]).filter(Boolean):[c];};
@@ -1255,17 +1256,20 @@ LWX.anonStore=function(st){var S=JSON.parse(JSON.stringify(st)),M=S.meta||{},wor
   if(!list.length)return S;
   /* whole names, longest first; a first name on its own too when it belongs to only one person */
   var pairs=list.map(function(n){return [n,map[n.toLowerCase()]];}),first={};
-  list.forEach(function(n){var f=n.split(/\s+/)[0];if(f.length>=3&&f!==n)first[f]=first[f]?'#':map[n.toLowerCase()];});
+  list.forEach(function(n){var f=n.split(/\s+/)[0];if(f.length>=3&&f!==n&&!LWX.ANON_STOP.test(f))first[f]=first[f]?'#':map[n.toLowerCase()];});
   Object.keys(first).forEach(function(f){if(first[f]!=='#'&&!map[f.toLowerCase()])pairs.push([f,first[f],true]);});
   pairs.sort(function(a,b){return b[0].length-a[0].length;});
-  var esc=function(t){return t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');},RX=pairs.map(function(p){return [new RegExp('(^|[^A-Za-z0-9])'+esc(p[0])+'(?=$|[^A-Za-z0-9])',p[2]?'g':'gi'),p[1]];});
-  var sub=function(t){if(t==null)return t;var o=String(t);RX.forEach(function(r){o=o.replace(r[0],function(m,a){return a+r[1];});});return o;};
-  var deep=function(v){if(typeof v==='string')return /^data:/.test(v)?v:sub(v);if(Array.isArray(v)){for(var i=0;i<v.length;i++)v[i]=deep(v[i]);return v;}
-    if(v&&typeof v==='object'){Object.keys(v).forEach(function(k){if(k!=='id')v[k]=deep(v[k]);});return v;}return v;};
+  var esc=function(t){return t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');},RX=pairs.map(function(p){return [new RegExp('(^|[^A-Za-z0-9])'+esc(p[0])+'(?=$|[^A-Za-z0-9])',p[2]?'g':'gi'),p[1],!!p[2]];});
+  var sub=function(t,whole){if(t==null)return t;var o=String(t);RX.forEach(function(r){if(whole&&r[2])return;o=o.replace(r[0],function(m,a){return a+r[1];});});return o;};
+  var FREE={title:1,notes:1,caption:1,fnote:1,cap:1,ql0:1,ql1:1,ql2:1,ql3:1,intro:1,sub:1};
+  var deep=function(v,free){if(typeof v==='string')return /^data:/.test(v)?v:sub(v,!free);if(Array.isArray(v)){for(var i=0;i<v.length;i++)v[i]=deep(v[i],free);return v;}
+    if(v&&typeof v==='object'){Object.keys(v).forEach(function(k){if(k==='id')return;
+      if(k==='rows'&&Array.isArray(v[k])){v[k].forEach(function(r){if(Array.isArray(r))for(var j=0;j<r.length;j++)if(typeof r[j]==='string')r[j]=sub(r[j],j===0);});return;}
+      v[k]=deep(v[k],k==='head'?false:FREE[k]?true:free);});return v;}return v;};
   (S.custom||[]).forEach(function(c){if(!c)return;
     units(c).forEach(function(u){(u.rows||[]).forEach(function(r){if(r&&c.names&&r[0]!=null&&map[String(r[0]).trim().toLowerCase()])r[0]=map[String(r[0]).trim().toLowerCase()];});
-      if(u.ambK&&typeof u.ambK==='object'){var nk={};Object.keys(u.ambK).forEach(function(k){nk[(c.names&&map[k.trim().toLowerCase()])||sub(k)]=u.ambK[k];});u.ambK=nk;}});
-    deep(c);});
+      if(u.ambK&&typeof u.ambK==='object'){var nk={};Object.keys(u.ambK).forEach(function(k){nk[(c.names&&map[k.trim().toLowerCase()])||sub(k,true)]=u.ambK[k];});u.ambK=nk;}});
+    deep(c,false);});
   (S.actions||[]).forEach(function(a){if(!a)return;Object.keys(a).forEach(function(k){if(typeof a[k]==='string')a[k]=k==='owner'&&map[a[k].trim().toLowerCase()]?map[a[k].trim().toLowerCase()]:sub(a[k]);});});
   return S;};
 /* bars + line chart: up to 6 series, each a bar or a line, on the left or the right axis (c.sty[i] = {t:'bar'|'line', ax:'l'|'r'}).
@@ -1296,12 +1300,12 @@ LWX.cleanCopy=function(v){if(typeof v==='string')return /^data:/.test(v)?v:LWX.c
 LWX.pn=function(raw){if(raw==null)return null;if(typeof raw==='number')return isFinite(raw)?raw:null;var s=LWX.clean(String(raw)).trim().replace(/\u20ac/g,'');if(!s||s==='-'||s==='—'||s==='–')return null;var neg=/^\(.*\)$/.test(s);s=s.replace(/[\s %£R$()]/g,'').replace(/−/g,'-');
   /* which mark is the decimal point: the last of "." and ",". A single comma followed by exactly three digits ("1,234") is a thousands separator */
   var ci=s.lastIndexOf(','),di=s.lastIndexOf('.');
-  if(ci>=0){if(di>ci)s=s.replace(/,/g,'');else if(di>=0)s=s.replace(/\./g,'').replace(',','.');else if(s.indexOf(',')===ci&&!/^[+-]?\d{1,3},\d{3}$/.test(s))s=s.replace(',','.');else s=s.replace(/,/g,'');}
+  if(ci>=0){if(di>ci)s=s.replace(/,/g,'');else if(di>=0)s=s.replace(/\./g,'').replace(',','.');else if(s.indexOf(',')===ci&&!/^[+-]?[1-9]\d{0,2},\d{3}$/.test(s))s=s.replace(',','.');else s=s.replace(/,/g,'');}
   if(!/^[+-]?\d*\.?\d+(e[+-]?\d+)?$/i.test(s))return null;var v=parseFloat(s);return neg?-v:v;};
 /* decimal places and decimal mark of a typed value: "1,234" has none, "95,5%" has one with a comma, "£48.00" two */
 LWX.decOf=function(raw){var s=LWX.clean(String(raw==null?'':raw)).replace(/[^\d.,]/g,''),ci=s.lastIndexOf(','),di=s.lastIndexOf('.'),m;
   if(di>ci){m=s.slice(di+1).match(/^\d+/);return {dp:m?m[0].length:0,comma:false};}
-  if(ci>=0&&(di>=0||(s.indexOf(',')===ci&&!/^\d{1,3},\d{3}$/.test(s)))){m=s.slice(ci+1).match(/^\d+/);return {dp:m?m[0].length:0,comma:true};}
+  if(ci>=0&&(di>=0||(s.indexOf(',')===ci&&!/^[1-9]\d{0,2},\d{3}$/.test(s)))){m=s.slice(ci+1).match(/^\d+/);return {dp:m?m[0].length:0,comma:true};}
   return {dp:0,comma:false};};
 LWX.cname=function(store,k){var id=String(k).slice(2),c=(store.custom||[]).filter(function(x){return x.id===id;})[0];return c?(c.title||'Custom slide'):k;};
 LWX.slideName=function(store,k){if(String(k).indexOf('c:')===0)return LWX.cname(store,k);return LWX.NAMES[k]||k;};
@@ -1935,7 +1939,7 @@ var ORIGINAL='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
    (PBKDF2-SHA256, 1,000,000 rounds, AES-256-GCM). The passphrase is kept only in memory.
    Files saved before format 2 (key straight from the passphrase) still open and load. */
 var LOCK={pass:(typeof window.__lwUnlock==='string'&&window.__lwUnlock)?window.__lwUnlock:null};
-var REC_OPENED=!!window.__lwRecovered;
+var REC_OPENED=!!window.__lwRecovered,REC_BUILDER=null;
 try{delete window.__lwUnlock;delete window.__lwRecovered;}catch(e){window.__lwUnlock=undefined;window.__lwRecovered=undefined;}
 var LOCK_ITER=600000,REC_ITER=1000000;
 function lkB64(u8){var s='',C=0x8000;for(var i=0;i<u8.length;i+=C)s+=String.fromCharCode.apply(null,u8.subarray(i,i+C));return btoa(s);}
@@ -2045,11 +2049,12 @@ function impUnlock(M,pw){var enc=new TextEncoder(),kd=function(s,it){return cryp
   return pt.then(function(p){return M.z?new Response(new Blob([p]).stream().pipeThrough(new DecompressionStream('gzip'))).text():new TextDecoder().decode(p);});}
 function impData(html){var m=/<script id="lw-data" type="application\/json">([\s\S]*?)<\/script>/.exec(html);if(!m)throw new Error('NODATA');var d=JSON.parse(m[1]);if(!d||typeof d!=='object'||!d.meta)throw new Error('NODATA');return d;}
 function impMsg(t,err){var m=$('#imMsg');m.textContent=t||'';m.style.color=err?'#d64545':'#6e6c78';m.style.marginTop=t?'10px':'0';}
-function impApply(d,pw){var when=d.meta&&d.meta.date?X.long(d.meta.date):'',R0=store&&store.meta&&store.meta.recovery,rk='';store=d;normStore();
+function impApply(d,pw){var when=d.meta&&d.meta.date?X.long(d.meta.date):'',R0=REC_BUILDER,rk='';store=d;normStore();
   var P0=store.meta.recovery;
-  if(R0&&R0.kid){if(!P0||!P0.kid){store.meta.recovery=R0;rk=' It now uses this builder\u2019s recovery key.';}
-    else if(P0.kid!==R0.kid){if((R0.replaces||[]).indexOf(P0.kid)>-1){store.meta.recovery=R0;rk=' Its recovery key is updated to '+recShow(R0.kid)+'.';}
-      else rk=' It keeps its own recovery key ('+recShow(P0.kid)+'), not this builder\u2019s.';}}
+  if(R0&&R0.kid){if(!P0||!P0.kid){store.meta.recovery=recCopy(R0);rk=' It now uses this builder\u2019s recovery key.';}
+    else if(P0.kid===R0.kid)store.meta.recovery=recCopy(R0);
+    else if((R0.replaces||[]).indexOf(P0.kid)>-1){store.meta.recovery=recCopy(R0);rk=' Its recovery key is updated to '+recShow(R0.kid)+'.';}
+    else rk=' It keeps its own recovery key ('+recShow(P0.kid)+'), not this builder\u2019s.';}
   if(pw&&!LOCK.pass){LOCK.pass=pw;updateLockPill();}
   $('#impModal').hidden=true;renderAll();if(typeof showLogo==='function')showLogo();if(typeof brandSync==='function')brandSync();if(typeof showPhoto==='function')showPhoto();if(typeof showCover==='function'){showCover();showEnd();}markDirty();window.scrollTo(0,0);
   recStatus();toast('Loaded '+(d.meta.client||'the pack')+(when?' · '+when:'')+'.'+rk+' Update the numbers, then save a new file');}
@@ -2075,6 +2080,7 @@ function safeSlide(o,top){if(!o||typeof o!=='object')return o;
 function safeMeta(M){if(!M||typeof M!=='object')return;['logo','photo','foot','cover','endImg'].forEach(function(k){var v=M[k];if(v==null)return;if(typeof v!=='object'||!okImg(v.data)){delete M[k];return;}if(v.sq!=null&&!okImg(v.sq))delete v.sq;});
   ['brandDark','brandAccent'].forEach(function(k){if(M[k]!=null&&M[k]!==''&&!okHex(M[k]))delete M[k];});
   if(M.recovery!=null&&!(typeof M.recovery==='object'&&/^[A-Za-z0-9+\/=]{300,3000}$/.test(String(M.recovery.pub||''))&&/^[0-9A-F]{16}$/.test(String(M.recovery.kid||''))))delete M.recovery;
+  if(M.recovery&&M.recovery.at!=null&&!/^\d{4}-\d{2}-\d{2}/.test(String(M.recovery.at)))delete M.recovery.at;
   if(M.recovery&&M.recovery.replaces!=null)M.recovery.replaces=Array.isArray(M.recovery.replaces)?M.recovery.replaces.filter(function(k){return typeof k==='string'&&/^[0-9A-F]{16}$/.test(k);}).slice(0,20):[];
   if(M.acols!=null)M.acols=Array.isArray(M.acols)?M.acols.filter(function(a){return a&&typeof a==='object'&&/^[A-Za-z0-9_-]{1,30}$/.test(String(a.k||''));}):[];
   var okKey=function(k){return typeof k==='string'&&/^(c:[A-Za-z0-9_-]{1,40}|[A-Za-z]{1,20})$/.test(k);};
@@ -2083,7 +2089,7 @@ function safeMeta(M){if(!M||typeof M!=='object')return;['logo','photo','foot','c
 function normStore(){if(!store||typeof store!=='object')store={};store.meta=store.meta&&typeof store.meta==='object'?store.meta:{};safeMeta(store.meta);
   ['custom','tpls','actions'].forEach(function(k){if(store[k]!=null&&!Array.isArray(store[k]))store[k]=[];});
   (store.custom||[]).forEach(function(c){safeSlide(c,true);});(store.tpls||[]).forEach(function(t){if(t&&t.c)safeSlide(t.c,false);});
-  if(store.prev&&typeof store.prev==='object')(store.prev.custom||[]).forEach(function(c){safeSlide(c,false);});(store.custom||[]).forEach(function(c){if(c){cleanDeep(c.head);cleanDeep(c.rows);(c.panels||[]).forEach(function(pn){if(pn){cleanDeep(pn.head);cleanDeep(pn.rows);}});}});cleanDeep(store.actions||[]);store.meta=Object.assign({client:'',pack:'WBR',date:'',preparedBy:'',sendTo:'',amber:5},store.meta||{});
+  if(store.prev!=null&&(typeof store.prev!=='object'||!Array.isArray(store.prev.custom||[])))delete store.prev;if(store.prev)(store.prev.custom||[]).forEach(function(c){safeSlide(c,false);});(store.custom||[]).forEach(function(c){if(c){cleanDeep(c.head);cleanDeep(c.rows);(c.panels||[]).forEach(function(pn){if(pn){cleanDeep(pn.head);cleanDeep(pn.rows);}});}});cleanDeep(store.actions||[]);store.meta=Object.assign({client:'',pack:'WBR',date:'',preparedBy:'',sendTo:'',amber:5},store.meta||{});
 Object.keys(store).forEach(function(k){if(['meta','actions','custom','tpls','prev'].indexOf(k)<0)delete store[k];});
 store.actions=store.actions||[];store.custom=store.custom||[];store.tpls=store.tpls||[];
   var T7=['Label','Value','Target','Note','Colour','Lower is better','Previous'];(store.custom||[]).concat((store.tpls||[]).map(function(t){return t&&t.c;})).concat(store.prev&&store.prev.custom||[]).forEach(function(c){if(!c)return;[c].concat(c.panels||[]).forEach(function(o){if(o&&(o.type==='tiles'||o.type==='exec')&&Array.isArray(o.head))o.head=T7.slice();});});}
@@ -2377,6 +2383,8 @@ var saving=false;
 function save(quiet){
   if(saving)return Promise.resolve(false);
   if(!LOCK.pass)return askPass().then(function(pw){if(!pw)return false;LOCK.pass=pw;updateLockPill();return save(quiet);});
+  saving=true;return recCheckKey('save').then(function(){saving=false;return saveNow(quiet);},function(){saving=false;return saveNow(quiet);});}
+function saveNow(quiet){
   var prev=store.meta.savedAt,name=fileName(),html;store.meta.savedAt=new Date().toISOString();
   var seq0=editSeq;try{html=buildFile();}catch(err){store.meta.savedAt=prev;toast('Could not build the file: '+err.message);return Promise.resolve(false);}
   saving=true;toast('Locking the file\u2026');
@@ -2404,6 +2412,14 @@ var RCM={mode:'new',busy:false,kept:false};
 function recShow(k){return String(k||'').replace(/(.{4})(?=.)/g,'$1 ');}
 function recKid(u8){return crypto.subtle.digest('SHA-256',u8).then(function(h){return Array.prototype.map.call(new Uint8Array(h).subarray(0,8),function(x){return ('0'+x.toString(16)).slice(-2);}).join('').toUpperCase();});}
 function recHas(){var R=store.meta.recovery;return !!(R&&R.kid);}
+function recCopy(R){return R?JSON.parse(JSON.stringify(R)):null;}
+function recValid(R){if(!R||!R.kid||!R.pub)return Promise.resolve(false);
+  return Promise.resolve().then(function(){return recKid(impB64(R.pub));}).then(function(k){if(k!==R.kid)return false;return recPubKey(R).then(function(){return true;});}).catch(function(){return false;});}
+/* a pack's recovery key is only used when its fingerprint matches its public key and the key loads; otherwise it is turned off */
+function recCheckKey(when){var R=store.meta.recovery;if(!R){if(when==='open')REC_BUILDER=null;return Promise.resolve(true);}
+  return recValid(R).then(function(ok){if(store.meta.recovery!==R)return ok;if(ok){if(when==='open')REC_BUILDER=recCopy(R);return true;}
+    delete store.meta.recovery;if(when==='open')REC_BUILDER=null;recStatus();markDirty();
+    toast('The recovery key in this pack was damaged, so it has been turned off. A manager can add it again under Manager options.');return false;});}
 function recStatus(){var R=store.meta.recovery,on=recHas(),el=$('#recStatus');if(!el)return;el.className='recst '+(on?'on':'off');
   el.innerHTML=on?'<b>On</b> \u00b7 key '+esc(recShow(R.kid))+(R.at?' \u00b7 added '+esc(X.long(String(R.at).slice(0,10))):'')+'<br>If a passphrase is lost, a manager with the recovery key file and its master password can open packs saved from now on.'
     :'<b>Off</b><br>If a passphrase is lost, nobody can open the pack. A manager can turn this on under Manager options.';
@@ -2425,23 +2441,25 @@ function rcCheck(){var mode=RCM.mode,cur=!$('#rcCurBox').hidden,a=$('#rcP1').val
   else if(mode==='new'){if(!a){ok=false;hint='At least 14 characters. The suggested one (five random groups) works well.';}else if(a.length<14){ok=false;hint='!Too short: use at least 14 characters.';}
     else if(!b){ok=false;hint='Now type it again to confirm.';}else if(a!==b){ok=false;hint='!The two passwords don\u2019t match.';}else hint='=Matches.';}
   else if(mode==='use'){if(!rcFile('#rcFile')){ok=false;hint='Choose the recovery key file to use.';}}
-  else if(mode==='test'){if(!(rcFile('#rcFile')&&a)){ok=false;hint='Choose the file, then type its master password.';}}
+  else if(mode==='test'||mode==='confirm'){if(!(rcFile('#rcFile')&&a)){ok=false;hint='Choose the file, then type its master password.';}}
   if(!RCM.busy&&!RCM.kept){var m=$('#rcMsg');m.className=hint.charAt(0)==='!'?'bad':hint.charAt(0)==='='?'ok':'';m.textContent=hint.replace(/^[!=]/,'');}
   $('#rcOk').disabled=!ok||RCM.busy;return ok;}
 function recOpen(mode){if(!window.crypto||!crypto.subtle){toast('This browser has no encryption support. Use Microsoft Edge or Google Chrome.');return;}
-  RCM.mode=mode;RCM.busy=false;RCM.kept=false;var R=store.meta.recovery,has=recHas(),cur=has&&mode!=='test';
-  $('#rcTitle').textContent={new:has?'Replace the recovery key':'Create a recovery key',use:'Use a recovery key file',remove:'Remove the recovery key',test:'Test a recovery key'}[mode];
+  RCM.mode=mode;RCM.busy=false;RCM.kept=false;var R=store.meta.recovery,has=recHas(),cur=has&&mode!=='test'&&mode!=='confirm',cf=mode==='confirm',PK=RCM.pending;
+  $('#rcTitle').textContent={new:has?'Replace the recovery key':'Create a recovery key',use:'Use a recovery key file',remove:'Remove the recovery key',test:'Test a recovery key',confirm:'Check the key file you just saved'}[mode];
   $('#rcIntro').innerHTML={new:(has?'A new key replaces this pack\u2019s key for packs saved from now on. Copies saved before still need the old key, so keep it too. ':'')+
       'The recovery key can open any pack saved with it, if a passphrase is lost. You get a small file to keep, and it only works with the <b>master password</b> you set here. '+
       '<b>Keep the two safe and apart</b>, for example the password in the company password manager and the file on a secure drive. If both are lost, the key can\u2019t be rebuilt.',
     use:'Use a recovery key that already exists, for example the company\u2019s, from its file. Its master password isn\u2019t needed here.'+(has?' It replaces this pack\u2019s key for packs saved from now on.':''),
     remove:'Packs saved after this can only be opened with their passphrase. Copies saved before keep the recovery key.',
-    test:'Choose a recovery key file and type its master password, to check they work'+(has?' and match this pack\u2019s key ('+esc(recShow(R.kid))+')':'')+'.'}[mode];
+    test:'Choose a recovery key file and type its master password, to check they work'+(has?' and match this pack\u2019s key ('+esc(recShow(R.kid))+')':'')+'.',
+    confirm:'The key file <b>Recovery_key_'+esc(PK?PK.kid.slice(0,8):'')+'.json</b> has downloaded. To make sure it was saved and the master password is right, choose that file and type the master password. '+
+      '<b>The key is only turned on after this check.</b> If the file didn\u2019t save, use Download again.'}[mode];
   $('#rcCurBox').hidden=!cur;if(cur)$('#rcCurKid').textContent=recShow(R.kid);
-  $('#rcFileRow').hidden=!(mode==='use'||mode==='test');$('#rcFileL').textContent=mode==='use'?'Recovery key file to use':'Recovery key file';
-  $('#rcP1Row').hidden=!(mode==='new'||mode==='test');$('#rcP1L').textContent=mode==='new'&&has?'New master password':'Master password';
-  $('#rcP2Row').hidden=mode!=='new';$('#rcShowRow').hidden=!(mode==='new'||mode==='test');$('#rcGen').hidden=mode!=='new';
-  $('#rcOk').textContent={new:has?'Replace & download':'Create & download',use:'Use this key',remove:'Remove',test:'Test'}[mode];$('#rcOk').className='btn '+(mode==='remove'?'danger':'primary');
+  $('#rcFileRow').hidden=!(mode==='use'||mode==='test'||cf);$('#rcFileL').textContent=mode==='use'?'Recovery key file to use':cf?'The key file you just saved':'Recovery key file';
+  $('#rcP1Row').hidden=!(mode==='new'||mode==='test'||cf);$('#rcP1L').textContent=mode==='new'&&has?'New master password':'Master password';
+  $('#rcP2Row').hidden=mode!=='new';$('#rcShowRow').hidden=!(mode==='new'||mode==='test'||cf);$('#rcGen').hidden=!(mode==='new'||cf);$('#rcGen').textContent=cf?'Download again':'Suggest one';
+  $('#rcOk').textContent={new:has?'Replace & download':'Create & download',use:'Use this key',remove:'Remove',test:'Test',confirm:'Check & turn on'}[mode];$('#rcOk').className='btn '+(mode==='remove'?'danger':'primary');
   ['#rcCurFile','#rcFile','#rcCurPw','#rcP1','#rcP2'].forEach(function(sel){$(sel).value='';});$('#rcShow').checked=false;rcShowPw(false);rcCheck();
   $('#recModal').hidden=false;setTimeout(function(){(cur?$('#rcCurFile'):mode==='new'?$('#rcP1'):$('#rcFile')).focus();},30);}
 /* proof that you hold this pack's current key: its file and master password; gives the list of keys a replacement replaces */
@@ -2451,7 +2469,7 @@ function recProve(){if($('#rcCurBox').hidden)return Promise.resolve([]);var cur=
 function rcErr(err){var e=err&&err.message,R=store.meta.recovery;
   rcSay('bad',e==='BADCUR'?'That master password isn\u2019t right for this pack\u2019s current key.':e==='NOTCUR'?'That isn\u2019t this pack\u2019s current key. It needs key '+recShow(R&&R.kid)+'.':
     e==='BADMASTER'?'That master password isn\u2019t right for this recovery key.':e==='NOTKEY'?'That file isn\u2019t a recovery key from this tool.':e==='SAME'?'That\u2019s already this pack\u2019s recovery key.':
-    e==='NOFILE'?'Choose the file first.':'That didn\u2019t work: '+e);}
+    e==='NOFILE'?'Choose the file first.':e==='NOTNEW'?'That isn\u2019t the key you just created. It needs key '+recShow(RCM.pending&&RCM.pending.kid)+'.':'That didn\u2019t work: '+e);}
 function recCreate(pw,rp){var enc=new TextEncoder(),kp,pub,kid,salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
   return crypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:3072,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['encrypt','decrypt'])
     .then(function(k){kp=k;return crypto.subtle.exportKey('spki',k.publicKey);})
@@ -2463,17 +2481,19 @@ function recCreate(pw,rp){var enc=new TextEncoder(),kp,pub,kid,salt=crypto.getRa
     .then(function(c){var at=new Date().toISOString(),F={kind:'pack-builder-recovery-key',v:1,
         note:'Recovery key for packs saved with the pack builder. It only works with its master password. Keep this file and the password safe, and apart.',
         kid:kid,created:at,alg:'RSA-OAEP 3072 SHA-256',pub:lkB64(pub),it:REC_ITER,s:lkB64(salt),i:lkB64(iv),c:lkB64(new Uint8Array(c))};if(rp&&rp.length)F.replaces=rp;
-      download(JSON.stringify(F,null,1),'Recovery_key_'+kid.slice(0,8)+'.json','application/json');
-      store.meta.recovery={kid:kid,pub:F.pub,at:at};if(rp&&rp.length)store.meta.recovery.replaces=rp;markDirty();recStatus();$('#recModal').hidden=true;
-      toast('Recovery key '+recShow(kid)+(rp&&rp.length?' replaces '+recShow(rp[0])+' and was':' was')+' created and downloaded. Keep the file and the master password safe.');});}
+      RCM.pending={kid:kid,pub:F.pub,at:at};if(rp&&rp.length)RCM.pending.replaces=rp;RCM.file=JSON.stringify(F,null,1);
+      download(RCM.file,'Recovery_key_'+kid.slice(0,8)+'.json','application/json');recOpen('confirm');});}
 function rcGo(){if(RCM.busy||!rcCheck())return;var mode=RCM.mode;RCM.busy=true;$('#rcOk').disabled=true;var m=$('#rcMsg');m.className='';m.textContent=mode==='new'?'Creating the key\u2026 (a few seconds)':'Checking\u2026 (a few seconds)';
   recProve().then(function(rp){
+    if(mode==='confirm')return recReadFile(rcFile('#rcFile')).then(function(R){if(!RCM.pending||R.kid!==RCM.pending.kid)throw new Error('NOTNEW');return recPrivate(R,$('#rcP1').value);})
+      .then(function(){var P=RCM.pending;RCM.pending=null;RCM.file=null;store.meta.recovery=P;REC_BUILDER=recCopy(P);markDirty();recStatus();$('#recModal').hidden=true;
+        toast('Recovery key '+recShow(P.kid)+' is on'+(P.replaces&&P.replaces.length?' and replaces '+recShow(P.replaces[0]):'')+'. Packs saved from now on can be opened with it.');});
     if(mode==='new')return recCreate($('#rcP1').value,rp);
     if(mode==='use')return recReadFile(rcFile('#rcFile')).then(function(R){if(recHas()&&R.kid===store.meta.recovery.kid)throw new Error('SAME');
         store.meta.recovery={kid:R.kid,pub:R.pub,at:new Date().toISOString()};var L=(rp||[]).concat(R.replaces||[]).filter(function(k){return k!==R.kid&&/^[0-9A-F]{16}$/.test(k);});
-        L=L.filter(function(k,i){return L.indexOf(k)===i;}).slice(0,20);if(L.length)store.meta.recovery.replaces=L;
+        L=L.filter(function(k,i){return L.indexOf(k)===i;}).slice(0,20);if(L.length)store.meta.recovery.replaces=L;REC_BUILDER=recCopy(store.meta.recovery);
         markDirty();recStatus();$('#recModal').hidden=true;toast('Recovery key '+recShow(R.kid)+' is now used for this pack. Packs saved from now on can be opened with it.');});
-    if(mode==='remove'){delete store.meta.recovery;markDirty();recStatus();$('#recModal').hidden=true;toast('Recovery key removed from this pack. Packs saved from now on can only be opened with their passphrase.');return;}
+    if(mode==='remove'){delete store.meta.recovery;REC_BUILDER=null;markDirty();recStatus();$('#recModal').hidden=true;toast('Recovery key removed from this pack. Packs saved from now on can only be opened with their passphrase.');return;}
     return recReadFile(rcFile('#rcFile')).then(function(R){return recPrivate(R,$('#rcP1').value).then(function(){return R;});}).then(function(R){var cur=store.meta.recovery;
       rcSay('ok','It works: the master password is right for key '+recShow(R.kid)+'.'+(cur&&cur.kid?(cur.kid===R.kid?' It matches this pack\u2019s key.':' But this pack uses a different key ('+recShow(cur.kid)+').'):' This pack has no recovery key yet.'));});})
   .then(function(){RCM.busy=false;rcCheck();},function(err){RCM.busy=false;rcErr(err);rcCheck();});}
@@ -2492,10 +2512,11 @@ $('#recBuilder').addEventListener('click',recBuilder);
 ['#rcCurPw','#rcP1','#rcP2'].forEach(function(sel){$(sel).addEventListener('input',function(){RCM.kept=false;rcCheck();});$(sel).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();rcGo();}});});
 ['#rcCurFile','#rcFile'].forEach(function(sel){$(sel).addEventListener('change',function(){RCM.kept=false;rcCheck();});});
 $('#rcShow').addEventListener('change',function(e){rcShowPw(e.target.checked);});
-$('#rcGen').addEventListener('click',function(){var g=rcSuggest();$('#rcP1').value=g;$('#rcP2').value=g;$('#rcShow').checked=true;rcShowPw(true);RCM.kept=false;rcCheck();});
-$('#rcCancel').addEventListener('click',function(){if(!RCM.busy)$('#recModal').hidden=true;});
+$('#rcGen').addEventListener('click',function(){if(RCM.mode==='confirm'){if(RCM.file&&RCM.pending)download(RCM.file,'Recovery_key_'+RCM.pending.kid.slice(0,8)+'.json','application/json');return;}var g=rcSuggest();$('#rcP1').value=g;$('#rcP2').value=g;$('#rcShow').checked=true;rcShowPw(true);RCM.kept=false;rcCheck();});
+$('#rcCancel').addEventListener('click',function(){if(RCM.busy)return;$('#recModal').hidden=true;
+  if(RCM.mode==='confirm'){RCM.pending=null;RCM.file=null;toast('Recovery key not turned on. Nothing has changed. Create it again when you\u2019re ready.');}});
 $('#rcOk').addEventListener('click',rcGo);
-recStatus();
+recStatus();recCheckKey('open');
 if(REC_OPENED){updateLockPill();setTimeout(function(){toast('Opened with the recovery key. When you save, set a new passphrase and give it to the pack\u2019s owner.');},900);}
 $('#closeModal').addEventListener('click',function(){$('#saveModal').hidden=true;});
 $('#modalView').addEventListener('click',function(){$('#saveModal').hidden=true;submit();});
@@ -3069,10 +3090,11 @@ function chgItems(o,title,am){var t=o.type||'column',out=[];if(!o.rows&&!X.isKG(
         if(ts){for(var i=body.length-1;i>=0;i--){if(X.pn(body[i].r[si+1])!=null){item(body[i],si,'s:'+chgK(se.name),se.name+(chgN(body[i].r[0])?' · '+chgN(body[i].r[0]):''));break;}}}
         else body.forEach(function(q){var lb=chgN(q.r[0]);if(lb)item(q,si,'c:'+chgK(lb)+'|'+chgK(se.name),lb+(series.length>1?' · '+se.name:''));});});}
   }catch(e){}
-  out.forEach(function(x){x.slide=title;});return out;}
+  out.forEach(function(x){x.slide=title;x.fp=o.fmt==='%';});return out;}
 function chgUnits(c){var L=[];if(X.multi(c))(c.panels||[]).forEach(function(pn,i){if(pn)L.push({ref:c.id+'~'+i,o:pn});});else L.push({ref:c.id,o:c});return L;}
-function chgDelta(a,b){var pct=/%/.test(a.raw)&&/%/.test(b.raw),d=b.v-a.v;if(pct)return {txt:(d>0?'▲ ':'▼ ')+Math.abs(d).toFixed(Math.abs(d)<10?1:0)+' pts',size:Math.abs(d)/Math.max(1,Math.abs(a.v))*100};
-  var rel=a.v?d/Math.abs(a.v)*100:null;return {txt:(d>0?'▲ ':'▼ ')+(rel==null?X.cf({},Math.abs(d)):Math.abs(rel).toFixed(Math.abs(rel)<10?1:0)+'%'),size:rel==null?100:Math.abs(rel)};}
+function chgDelta(a,b){var pct=(a.fp||/%/.test(a.raw))&&(b.fp||/%/.test(b.raw)),d=b.v-a.v,ad=Math.round(Math.abs(d)*1e6)/1e6,dp=Math.min(3,Math.max(X.decOf(a.raw).dp,X.decOf(b.raw).dp));
+  if(pct){var t=ad.toFixed(ad<10?Math.max(dp,ad%1?1:0):0);return {txt:(d>0?'▲ ':'▼ ')+t+(t==='1'?' pt':' pts'),size:ad/Math.max(1,Math.abs(a.v))*100};}
+  var rel=a.v?d/Math.abs(a.v)*100:null,rs=rel==null?0:Math.abs(rel);return {txt:(d>0?'▲ ':'▼ ')+(rel==null?X.cf({},ad):(rs<0.05?'<0.1':rs.toFixed(rs<10?1:0))+'%'),size:rel==null?100:rs};}
 function renderChanges(){var box=document.getElementById('chgBody');if(!box)return;var B=chgBase(),M=store.meta,am=X.num(M.amber),CK=chkList();
   var since=$('#chgSince');if(since)since.textContent=B.since==='pack'?'Compared with the pack for '+X.long(B.b.date)+'.':'Compared with this file as it was when you opened it. Change the pack date to the new week and it will compare with last week from then on.';
   var cur=(store.custom||[]).filter(function(c){return c&&!(store.meta.exclude||{})['c:'+c.id];}),base=B.b?B.b.custom||[]:[];
@@ -3122,7 +3144,9 @@ document.addEventListener('change',function(e){var t=e.target;if(!t||!t.dataset|
   cur.forEach(function(x){if(!o.sty[x.j-1])o.sty[x.j-1]={t:x.t,ax:x.ax};});var st=o.sty[j-1]=o.sty[j-1]||{};if(f==='t')st.t=t.value;else st.ax=t.checked?'r':'l';delete o.dual;
   markDirty();custPreview(sidOf(ref));});
 var renderCustom0=renderCustom;renderCustom=function(){var r=renderCustom0.apply(this,arguments);chgHints();chgPrevNotes();chkAll();chgSoon();return r;};
-var impApply0=impApply;impApply=function(){var r=impApply0.apply(this,arguments);applyTheme();renderCustom();CHG.opened=chgSnap();chgHints();renderChanges();return r;};
+var impApply0=impApply;impApply=function(){var old=store,oldOpened=CHG.opened;
+  try{var r=impApply0.apply(this,arguments);applyTheme();renderCustom();CHG.opened=chgSnap();CHG.mine={};chgHints();renderChanges();recCheckKey('load');return r;}
+  catch(e){store=old;CHG.opened=oldOpened;try{renderAll();applyTheme();}catch(x){}throw e;}};
 setTimeout(function(){applyTheme();if(store.meta.brandDark||store.meta.brandAccent)renderCustom();CHG.opened=chgSnap();chgHints();chgPrevNotes();chkAll();renderChanges();},0);
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-chggo]');if(!b)return;goSection('cs-'+b.dataset.chggo);});
 document.addEventListener('change',function(e){if(e.target&&e.target.dataset&&e.target.dataset.meta==='date')setTimeout(function(){chgDateChanged();chgRefill();chgHints();chgPrevNotes();chkAll();renderChanges();},0);});
@@ -3164,9 +3188,12 @@ $('#custCard').addEventListener('click',function(e){var t=e.target.closest('butt
       o5.head=TG[0];o5.rows=TG.slice(1);if(!o5.rows.length)o5.rows=[o5.head.map(function(){return '';})];rememberOpen(d.csapply);markDirty();renderCustom();toast('Pasted '+o5.rows.length+' rows and '+o5.head.length+' columns');return;}
     if(o5.type==='actions'){var AR=actParse(txt);if(!AR.length){toast('Nothing to paste');return;}o5.head=['Theme','Action'];o5.rows=AR;rememberOpen(d.csapply);markDirty();renderCustom();toast('Pasted '+X.actGroups(o5).length+' themes and '+AR.filter(function(r){return r[1];}).length+' actions');return;}
     var g=tsvParse(txt).map(function(r){return r.map(function(x){return String(x).replace(/\s*\n\s*/g,' ');});}),w2=Math.max.apply(null,g.map(function(r){return r.length;}));g=g.map(function(r){while(r.length<w2)r.push('');return r.map(function(x){return x.trim();});});
-    if(o5.type==='tiles'||o5.type==='exec'){var TR=tilePaste(o5,g);if(!TR.length){toast('Nothing to paste');return;}var cut5=o5.type==='exec'&&TR.length>4;
-      o5.head=T7H.slice();o5.rows=cut5?TR.slice(0,4):TR;rememberOpen(d.csapply);markDirty();renderCustom();chgRefill(d.csapply);
-      toast('Pasted '+o5.rows.length+' tile'+(o5.rows.length===1?'':'s')+(cut5?' (the first 4: the executive summary has up to 4)':'')+'. Last week\u2019s values go into Previous');return;}
+    if(o5.type==='tiles'||o5.type==='exec'){var TP=tilePaste(o5,g),TR=TP.rows;if(!TR.length){toast('Nothing to paste');return;}var cut5=o5.type==='exec'&&TR.length>4;
+      o5.head=T7H.slice();o5.rows=cut5?TR.slice(0,4):TR;
+      /* a pasted Previous column is the user's own: it isn't replaced by last week's values */
+      if(TP.used[6]){o5.prevSet=o5.prevSet||{};o5.rows.forEach(function(r){var k=String(r[0]==null?'':r[0]).trim().toLowerCase();if(k&&String(r[6]==null?'':r[6]).trim()){o5.prevSet[k]=store.meta.date||'-';CHG.mine[d.csapply+'|'+k]=1;}});}
+      rememberOpen(d.csapply);markDirty();renderCustom();chgRefill(d.csapply);
+      toast('Pasted '+o5.rows.length+' tile'+(o5.rows.length===1?'':'s')+(cut5?' (the first 4: the executive summary has up to 4)':'')+(TP.used[6]?'. Previous kept as pasted':'. Last week\u2019s values go into Previous'));return;}
     if(o5.type==='scatter'){while(g[0].length<4)g.forEach(function(r){r.push('');});g=g.map(function(r){return r.slice(0,4);});if(!g[0][3])g[0][3]='Group';}
     if(X.isKG(o5.type)){var two=g.length>1&&g[1].some(function(x){return /target/i.test(x);})&&g[1].some(function(x){return /actual/i.test(x);}),hd,body,cur='';
       if(two){hd=g[0].map(function(x,j){if(!j)return x||g[1][0]||'KPI';if(x)cur=x;var sb=g[1][j]||'';return /actual/i.test(sb)?(cur+' Actual').trim():/target/i.test(sb)?(cur+' Target').trim():(cur+' '+sb).trim();});body=g.slice(2);}
@@ -3181,16 +3208,26 @@ $('#custCard').addEventListener('click',function(e){var t=e.target.closest('butt
    Previous ...); without one, the columns are taken in order. Target, Colour and Lower is better carry over from the tile with the
    same label when the paste doesn't include them. */
 var T7H=['Label','Value','Target','Note','Colour','Lower is better','Previous'];
-function tilePaste(o,g){var hdr=g.length>1&&g[0].slice(1).some(function(x){return String(x).trim()!=='';})&&g[0].slice(1).every(function(x){return X.pn(x)==null;}),map=null;
-  if(hdr){map=g[0].map(function(h,j){h=String(h==null?'':h).trim().toLowerCase();if(!j)return 0;
-      return /lower|better/.test(h)?5:/prev|last (week|month|period|year|time)|prior|before|^was$/.test(h)?6:/target|goal|plan|budget/.test(h)?2:/colou?r/.test(h)?4:/note|comment/.test(h)?3:/value|actual|this (week|month|period|year)|current|result|score|now|latest|^(wtd|mtd|ytd)$/.test(h)?1:-1;});
-    if(!map.slice(1).some(function(k){return k>0;}))map=null;}
+function tilePaste(o,g){var r0=g[0]||[],hdr=false,map=null,
+    numish=function(x){x=String(x==null?'':x).trim();return X.pn(x)!=null||/^\d{1,2}:\d{2}(:\d{2})?$/.test(x);};
+  /* the first row is a heading row only when its other cells hold no numbers AND (one of them is a heading we know, or its
+     first cell is a heading word); otherwise it is the first tile, whatever its value looks like (5:30, N/A, Good) */
+  if(g.length>1&&r0.slice(1).some(function(x){return String(x).trim()!=='';})&&!r0.slice(1).some(numish)){
+    map=r0.map(function(h,j){h=String(h==null?'':h).trim().toLowerCase();if(!j)return 0;
+      return /lower|better/.test(h)?5:/\bprev|\blast (week|month|period|year|time)\b|\bprior\b|\bbefore\b|^was$/.test(h)?6:
+        /\bnotes?\b|\bcomments?\b|\bexplanation\b|\breasons?\b|\bcommentary\b|\bdetails?\b/.test(h)?3:/\bcolou?rs?\b/.test(h)?4:/\b(targets?|goals?|plan|budget)\b/.test(h)?2:
+        /\b(value|actual|current|result|score|now|latest)\b|\bthis (week|month|period|year)\b|^(wtd|mtd|ytd)$/.test(h)?1:-1;});
+    if(map.slice(1).some(function(k){return k>0;}))hdr=true;
+    else{map=null;hdr=/^(labels?|kpis?|measures?|metrics?|names?|items?|description|category|region|team|site|indicators?)$/i.test(String(r0[0]==null?'':r0[0]).trim());}}
   var body=hdr?g.slice(1):g,used={};
   if(map)map.forEach(function(k){if(k>=0)used[k]=1;});else for(var u=0;u<Math.min(7,(g[0]||[]).length);u++)used[u]=1;
   var old={};(o.rows||[]).forEach(function(r){var k=r&&String(r[0]==null?'':r[0]).trim().toLowerCase();if(k&&!old[k])old[k]=r;});
-  return body.map(function(r){var o7=['','','','','','',''];r.forEach(function(x,j){var k=map?map[j]:j;if(k!=null&&k>=0&&k<7&&(!map||o7[k]===''))o7[k]=String(x==null?'':x).trim();});
-      var pr=old[o7[0].toLowerCase()];if(pr)[2,4,5].forEach(function(k){if(!used[k]&&pr[k]!=null)o7[k]=String(pr[k]);});return o7;})
-    .filter(function(r){return r.some(function(x){return x!=='';});});}
+  var rows=body.map(function(r){var o7=['','','','','','',''];r.forEach(function(x,j){var k=map?map[j]:j;if(k!=null&&k>=0&&k<7&&(!map||o7[k]===''))o7[k]=String(x==null?'':x).trim();});
+      var pr=old[o7[0].toLowerCase()];if(pr)[2,4,5].forEach(function(k){if(!used[k]&&pr[k]!=null)o7[k]=String(pr[k]);});
+      /* a Previous the user typed or pasted for this pack date stays when the new paste has no Previous column */
+      if(pr&&!used[6]&&o.prevSet&&o.prevSet[o7[0].toLowerCase()]===(store.meta.date||'-'))o7[6]=String(pr[6]==null?'':pr[6]);return o7;})
+    .filter(function(r){return r.some(function(x){return x!=='';});});
+  return {rows:rows,used:used};}
 function tsvParse(txt){txt=X.clean(String(txt||''));var cells=[],row=[],cur='',q=false;for(var i=0;i<txt.length;i++){var ch=txt[i];
     if(q){if(ch==='"'){if(txt[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}
     else if(ch==='"'&&cur==='')q=true;else if(ch==='\t'){row.push(cur);cur='';}else if(ch==='\n'){row.push(cur);cells.push(row);row=[];cur='';}else cur+=ch;}
@@ -3421,7 +3458,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'){var tm=docu
   if(e.key==='Enter'&&e.target&&(e.target.id==='tplName'||e.target.id==='tplDesc')){e.preventDefault();tplSave();}});
 var TPLREF=null;
 function tplAsk(id){var c=custRef(id);if(!c)return;TPLREF=id;var m=document.getElementById('tplModal');document.getElementById('tplName').value=c.title||'';document.getElementById('tplDesc').value='';document.getElementById('tplClear').checked=false;m.hidden=false;setTimeout(function(){var n=document.getElementById('tplName');n.focus();n.select();},30);}
-function tplClean(o,clear){delete o._smp;delete o._smpN;delete o.id;if(o.type==='photos'||o.photos)o.photos=[];
+function tplClean(o,clear){delete o._smp;delete o._smpN;delete o.id;delete o.prevSet;if(clear&&o.names)delete o.ambK;if(o.type==='photos'||o.photos)o.photos=[];
   if(clear){(o.rows||[]).forEach(function(r){var lab=String(r&&r[0]||'').trim();if(/^(target|lower is better)$/i.test(lab))return;if(o.type==='texttable'||o.type==='actions'||o.type==='flow'){for(var j=1;j<r.length;j++)r[j]='';return;}for(var j2=1;j2<r.length;j2++)if(X.pn(String(r[j2]==null?'':r[j2]).replace(/^\s*[+−▲▼]\s*/,''))!=null)r[j2]='';});o.notes='';}
   return o;}
 function tplSave(){var c=custRef(TPLREF),nm=document.getElementById('tplName').value.trim();if(!c)return;if(!nm){toast('Give the template a name.');document.getElementById('tplName').focus();return;}
@@ -3433,6 +3470,9 @@ function tplExport(){var U=store.tpls||[];if(!U.length){toast('No templates of y
   var unnamed=function(o){if(!o||!o.names)return;var n=0;(o.rows||[]).forEach(function(r){if(r&&String(r[0]==null?'':r[0]).trim()&&!/^(target|lower is better)$/i.test(String(r[0]).trim()))r[0]='Name '+(++n);});};
   var out=U.map(function(t){var c=tplClean(JSON.parse(JSON.stringify(t.c)),true);unnamed(c);if(X.multi(c))(c.panels||[]).forEach(function(pn){tplClean(pn,true);if(c.names)unnamed(Object.assign(pn,{names:true}));});
     return {n:t.n,d:t.d,g:t.g,c:c,at:t.at};});
+  /* names of people in this pack (slides ticked "Has people's names", action owners) are replaced anywhere in the export */
+  var base=(store.custom||[]).length,AS=X.anonStore({meta:{anonWord:'Name'},actions:store.actions||[],custom:(store.custom||[]).concat(out.map(function(t,i){return Object.assign({},t.c,{id:'tplx'+i});}))});
+  out.forEach(function(t,i){var c=AS.custom[base+i];if(c){delete c.id;t.c=c;}});
   download(JSON.stringify({kind:'pack-builder-templates',v:1,saved:new Date().toISOString(),tpls:out},null,1),'Slide_templates_'+(new Date().toISOString().slice(0,10))+'.json','application/json');
   toast(U.length+' template'+(U.length>1?'s':'')+' exported without their numbers, key points or people\u2019s names, as the file isn\u2019t locked. Put it somewhere your team can reach it, e.g. a shared Templates folder.');}
 document.addEventListener('change',function(e){if(!e.target||e.target.id!=='tplFile')return;var f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
