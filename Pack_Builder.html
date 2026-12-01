@@ -744,6 +744,19 @@ table.qt3 td.e{color:#c4c2cc;font-weight:400}
 .lwt .lgo.lgt{position:absolute;left:8cqw;top:20cqw;width:35cqw;height:auto;--l0:.45s}
 .lwt .lgo .lw-letter{fill:#fff}
 .lwe .lgo.lge{position:relative;width:20cqw;height:auto;margin-bottom:1.5cqw;--l0:.1s}
+/* uploaded logo in pieces: the static image sets the size; the pieces animate on the slide being shown */
+.slide span.lgo.lgi.lga{width:fit-content!important;height:auto!important}
+.lga .lgc{display:block;position:relative;line-height:0}
+.lga .lgx{display:block;width:auto;height:auto;max-width:var(--mw,11cqw);max-height:var(--mh,5cqw)}
+.lga.lgs{--mw:11cqw;--mh:5cqw}.lga.lgt{--mw:22.4cqw;--mh:6.5cqw}.lga.lge{--mw:20.4cqw;--mh:8cqw}.lga.lgp{--mw:20.4cqw;--mh:6.5cqw}
+.lga .lsl{position:absolute;inset:0;display:none;background:var(--lgimg,none) 0 0/100% 100% no-repeat}
+#stage .slide.is-active .lga .lsl{display:block;animation:lgaL .6s cubic-bezier(.2,1,.3,1) both;animation-delay:calc(var(--l0,.1s) + var(--ls,.1s) + var(--i,0)*.07s)}
+#stage .slide.is-active .lga .lsl.mk{animation:lgaM .9s cubic-bezier(.2,1.25,.4,1) both;animation-delay:var(--l0,.1s)}
+#stage .slide.is-active .lga .lgx{visibility:hidden}
+@keyframes lgaL{from{opacity:0;transform:translateX(-7%)}to{opacity:1;transform:none}}
+@keyframes lgaM{from{opacity:0;transform:translateX(-18%)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.lga .lsl{display:none!important}.lga .lgx{visibility:visible!important}}
+@media print{.lga .lsl{display:none!important}.lga .lgx{visibility:visible!important}}
 @media (prefers-reduced-motion:reduce){.slide .lgo .lw-chev,.slide .lgo .lw-letter{opacity:1!important;animation:none!important}}
 @media print{.slide .lgo .lw-chev,.slide .lgo .lw-letter{opacity:1!important;animation:none!important}}
 /* custom slides: entry */
@@ -937,7 +950,7 @@ tr.tgo td{background:#f6f7f4}tr.tgo input.in{font-size:12px;padding:4px 6px}
             <span class="hint" style="margin:0">Create the key once and keep its file and master password safe. Give campaigns the blank builder with the key built in; packs loaded into it with Load previous pack pick the key up.</span></details></div>
         <label class="f">Footer text (optional, if no footer logo)<input class="in" data-meta="footText" placeholder="e.g. Confidential · Internal use"></label>
         <div class="f brandf">Campaign colours<div class="brandrow"><label class="bc">Main (dark)<input type="color" data-meta="brandDark" value="#1e1b3a"></label><label class="bc">Accent<input type="color" data-meta="brandAccent" value="#3aaa35"></label><button type="button" class="btn sm" id="brandReset">Reset</button></div><div class="brandsw" id="brandSw"></div><span class="hint" style="margin:0">Used for headings, the title and Thank you slides, chart colours and highlights. On target / close / below colours don't change.</span></div>
-        </div><div class="imgrow"><div class="f">Logo (optional, PNG or JPG)<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="btn sm" style="cursor:pointer">Choose logo<input type="file" id="logoFile" accept="image/png,image/jpeg" hidden></label><button type="button" class="btn sm" id="logoClear">Remove logo</button></div><img id="logoPrev" alt="" hidden></div>
+        </div><div class="imgrow"><div class="f">Logo (optional, PNG or JPG)<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="btn sm" style="cursor:pointer">Choose logo<input type="file" id="logoFile" accept="image/png,image/jpeg" hidden></label><button type="button" class="btn sm" id="logoClear">Remove logo</button></div><img id="logoPrev" alt="" hidden><label class="exl" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="logoAnim" checked> Animate the logo when presenting</label></div>
         <div class="f">Photo for the title and Thank you slides (optional)<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="btn sm" style="cursor:pointer">Choose photo<input type="file" id="photoFile" accept="image/png,image/jpeg" hidden></label><button type="button" class="btn sm" id="photoClear">Remove photo</button></div>
           <div id="photoOpts" hidden style="margin-top:8px"><img id="photoPrev" alt="" style="max-height:90px;max-width:220px;border-radius:10px;background:#3aaa35;display:block;margin-bottom:6px">
           <label class="f" style="max-width:260px;margin:0 0 6px">Photo style<select class="in" id="photoStyle"><option value="">Automatic</option><option value="circle">Cropped into a circle</option><option value="cut">Cut-out over a green circle (PNG with no background)</option></select></label>
@@ -2243,7 +2256,7 @@ function safeSlide(o,top){if(!o||typeof o!=='object')return o;
   if(o.photos!=null)o.photos=Array.isArray(o.photos)?o.photos.map(function(ph){if(!ph||typeof ph!=='object')return {data:'',cap:''};if(ph.data!=null&&!okImg(ph.data))ph.data='';if(ph.ratio!=null&&!isFinite(+ph.ratio))delete ph.ratio;return ph;}):[];
   if(o.panels!=null){if(Array.isArray(o.panels))o.panels.forEach(function(pn){safeSlide(pn,false);});else o.panels=[];}
   return o;}
-function safeMeta(M){if(!M||typeof M!=='object')return;['logo','photo','foot','cover','endImg'].forEach(function(k){var v=M[k];if(v==null)return;if(typeof v!=='object'||!okImg(v.data)){delete M[k];return;}if(v.sq!=null&&!okImg(v.sq))delete v.sq;});
+function safeMeta(M){if(!M||typeof M!=='object')return;['logo','photo','foot','cover','endImg'].forEach(function(k){var v=M[k];if(v==null)return;if(typeof v!=='object'||!okImg(v.data)){delete M[k];return;}if(v.sq!=null&&!okImg(v.sq))delete v.sq;});var LG=M.logo;if(LG&&LG.seg!=null&&!(Array.isArray(LG.seg)&&LG.seg.length<=40&&LG.seg.every(function(q){return Array.isArray(q)&&q.length===2&&isFinite(+q[0])&&isFinite(+q[1]);}))){delete LG.seg;delete LG.sv;}if(M.logoAnim!=null&&typeof M.logoAnim!=='boolean')delete M.logoAnim;
   ['brandDark','brandAccent'].forEach(function(k){if(M[k]!=null&&M[k]!==''&&!okHex(M[k]))delete M[k];});
   if(M.recovery!=null&&!(typeof M.recovery==='object'&&/^[A-Za-z0-9+\/=]{300,3000}$/.test(String(M.recovery.pub||''))&&/^[0-9A-F]{16}$/.test(String(M.recovery.kid||''))))delete M.recovery;
   if(M.recovery&&M.recovery.at!=null&&!/^\d{4}-\d{2}-\d{2}/.test(String(M.recovery.at)))delete M.recovery.at;
@@ -2329,11 +2342,12 @@ document.addEventListener('click',function(e){var t=e.target,d=t.dataset||{};
 
 
 /* ---------- logo upload (kept inside the file, max 600px) ---------- */
-function showLogo(){var L=store.meta.logo,im=$('#logoPrev');if(!im)return;if(L&&L.data){im.src=L.data;im.hidden=false;}else{im.removeAttribute('src');im.hidden=true;}}
+function showLogo(){var L=store.meta.logo,im=$('#logoPrev');logoReady();var la=$('#logoAnim');if(la)la.checked=store.meta.logoAnim!==false;if(!im)return;if(L&&L.data){im.src=L.data;im.hidden=false;}else{im.removeAttribute('src');im.hidden=true;}}
 $('#logoFile').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;var rd=new FileReader();rd.onload=function(){var img=new Image();img.onload=function(){
   var sc=Math.min(1,600/Math.max(img.width,img.height)),w=Math.max(1,Math.round(img.width*sc)),h=Math.max(1,Math.round(img.height*sc)),cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(img,0,0,w,h);
   store.meta.logo={data:cv.toDataURL('image/png'),ratio:h/w};markDirty();showLogo();toast('Logo added');e.target.value='';};img.onerror=function(){toast('That image couldn’t be read. Try a PNG or JPG');};img.src=rd.result;};rd.readAsDataURL(f);});
 $('#logoClear').addEventListener('click',function(){if(!store.meta.logo){toast('No logo to remove');return;}delete store.meta.logo;markDirty();showLogo();toast('Logo removed');});
+(function(){var la=$('#logoAnim');if(la)la.addEventListener('change',function(){store.meta.logoAnim=la.checked;markDirty();});})();
 showLogo();
 /* ---------- cover photo + footer logo (kept inside the file) ---------- */
 function readImg(f,cb){var rd=new FileReader();rd.onload=function(){var img=new Image();img.onload=function(){cb(img);};img.onerror=function(){toast('That image couldn’t be read. Try a PNG or JPG');};img.src=rd.result;};rd.readAsDataURL(f);}
@@ -2725,7 +2739,37 @@ function coverH(img,O,kind){O=O||{};var M=store.meta,st=O.dark?'color:#1e1b3a':'
 function photoH(){var M=store.meta,P=M.photo,st=X.photoStyle(M);if(!st)return '';
   if(st==='cut')return '<div class="pc anim" style="--d:.15s"></div><img class="pcut anim" style="--d:.35s" src="'+P.data+'" alt="">';
   return '<div class="pcr anim" style="--d:.15s"><div style="background-image:url('+(P.sq||P.data)+')"></div></div><div class="pdot anim" style="--d:.45s"></div>';}
-function logoH(cls){var L=store.meta.logo;return (L&&L.data)?'<img class="lgo lgi '+(cls||'')+'" src="'+L.data+'" alt="">':'';}
+/* logo pieces: columns with no ink (transparent, or the corner colour) separate the letters; hairline gaps are closed,
+   slivers join their neighbour, at most 16 pieces; a first piece much wider than the letters, or set apart by a wide gap,
+   is a symbol that comes in first. Worked out once per logo, kept with it (seg, mk), never needed for PowerPoint. */
+var LSEG_BUSY='';
+function logoCut(img){var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;if(!w||!h)return null;
+  var cv=document.createElement('canvas');cv.width=w;cv.height=h;var g=cv.getContext('2d');g.drawImage(img,0,0);var d=g.getImageData(0,0,w,h).data;
+  var at=function(x,y){return (y*w+x)*4;},C=[at(0,0),at(w-1,0),at(0,h-1),at(w-1,h-1)],tr=C.some(function(i){return d[i+3]<128;}),
+    bg=[0,1,2].map(function(k){return C.reduce(function(a,i){return a+d[i+k];},0)/4;}),
+    ink=function(i){if(d[i+3]<48)return false;if(tr)return true;var a=d[i]-bg[0],b=d[i+1]-bg[1],c=d[i+2]-bg[2];return a*a+b*b+c*c>1600;};
+  var thr=Math.max(1,Math.round(h*0.012)),R=[],cur=null;
+  for(var x=0;x<w;x++){var n=0;for(var y=0;y<h;y++)if(ink(at(x,y)))n++;if(n>=thr){if(cur)cur[1]=x;else cur=[x,x];}else if(cur){R.push(cur);cur=null;}}if(cur)R.push(cur);
+  if(!R.length)return null;
+  var gm=Math.max(1,Math.round(w*0.004)),A=[];R.forEach(function(r){var p=A[A.length-1];if(p&&r[0]-p[1]-1<=gm)p[1]=r[1];else A.push(r.slice());});
+  var minW=Math.max(2,Math.round(w*0.012));for(var k=0;k<A.length&&A.length>1;){var r2=A[k];if(r2[1]-r2[0]+1>=minW){k++;continue;}
+    var gl=k>0?r2[0]-A[k-1][1]:1e9,gr=k<A.length-1?A[k+1][0]-r2[1]:1e9;if(gl<=gr){A[k-1][1]=r2[1];}else{A[k+1][0]=r2[0];}A.splice(k,1);}
+  var mk=false;if(A.length>=3){var med=function(v){v=v.slice().sort(function(a,b){return a-b;});return v[Math.floor(v.length/2)];},
+      ws=A.slice(1).map(function(r){return r[1]-r[0]+1;}),gs=A.slice(2).map(function(r,i){return r[0]-A[i+1][1];});
+    var g0=A[1][0]-A[0][1],mg=Math.max(1,gs.length?med(gs):g0);mk=g0>=2.5*mg||((A[0][1]-A[0][0]+1)>=1.6*med(ws)&&g0>=1.5*mg);}
+  while(A.length>16){var bi=-1,bgp=1e9;for(var j=mk?1:0;j<A.length-1;j++){var gp=A[j+1][0]-A[j][1];if(gp<bgp){bgp=gp;bi=j;}}if(bi<0)break;A[bi][1]=A[bi+1][1];A.splice(bi+1,1);}
+  return {seg:A.map(function(r){return [+(r[0]/w).toFixed(4),+((r[1]+1)/w).toFixed(4)];}),mk:mk};}
+function logoReady(){var L=store.meta.logo;if(!L||!L.data||L.sv===1||LSEG_BUSY===L.data)return;LSEG_BUSY=L.data;var img=new Image();
+  img.onload=function(){var r=null;try{r=logoCut(img);}catch(e){r=null;}if(store.meta.logo===L){L.seg=r?r.seg:[];L.mk=!!(r&&r.mk);L.sv=1;}LSEG_BUSY='';};
+  img.onerror=function(){if(store.meta.logo===L){L.seg=[];L.sv=1;}LSEG_BUSY='';};img.src=L.data;}
+function logoSlices(L){var S=Array.isArray(L.seg)?L.seg:[];if(L.sv!==1||!S.length||S.length>40||!S.every(function(q){return Array.isArray(q)&&q.length===2;}))return [];
+  var cl=function(v){v=+v;return isFinite(v)?Math.max(0,Math.min(1,v)):0;},b=[0];for(var k=1;k<S.length;k++)b.push((cl(S[k-1][1])+cl(S[k][0]))/2);b.push(1);
+  var mk=S.length===1||!!L.mk;return S.map(function(q,k){return {l:(b[k]*100).toFixed(2),r:((1-b[k+1])*100).toFixed(2),mk:mk&&k===0};});}
+function logoH(cls){var L=store.meta.logo;if(!(L&&L.data))return '';logoReady();var S=store.meta.logoAnim===false?[]:logoSlices(L);
+  if(!S.length)return '<img class="lgo lgi '+(cls||'')+'" src="'+L.data+'" alt="">';
+  var m0=S[0].mk?1:0;
+  return '<span class="lgo lgi '+(cls||'')+' lga" style="--ls:'+(m0&&S.length>1?'.65s':'.1s')+'"><span class="lgc"><img class="lgx" src="'+L.data+'" alt="">'+
+    S.map(function(q,i){return '<i class="lsl'+(q.mk?' mk':'')+'" style="--i:'+Math.max(0,i-m0)+';clip-path:inset(0 '+q.r+'% 0 '+q.l+'%)"></i>';}).join('')+'</span></span>';}
 function lastIdx(a){for(var i=a.length-1;i>=0;i--)if(a[i]!=null)return i;return -1;}
 
 function sparkH(S,t,col,W,Hh,d){var TA=Array.isArray(t)?t:null,vv=S.map(function(p){return p.v;}).concat(TA?TA.filter(function(x){return x!=null;}):(t!=null?[t]:[])),mn=Math.min.apply(null,vv),mx=Math.max.apply(null,vv),pd=(mx-mn)*0.15||1;mn-=pd;mx+=pd;
@@ -2760,7 +2804,7 @@ function buildDeck(){var M=store.meta,html='',am=N(M.amber),KW=(9.3-0.36)/4;
   else if(!ex('end')&&X.photoOn(M,'end'))html+='<section class="slide lwt lwp" data-key="end" data-sec="packCard">'+photoH()+'<div class="pt anim fly" style="--d:.3s">'+esc(M.client||'Your campaign')+'</div><div class="ty anim fly" style="--d:.5s">Thank you</div><div class="pk2 anim fly" style="--d:.65s">'+esc(((M.client||'Pack')+' · '+(M.pack||'WBR')+(M.date?' · '+X.long(M.date):'')).toUpperCase())+'</div>'+logoH('lgp')+'</section>';
   else if(!ex('end'))html+='<section class="slide lwt lwe" data-key="end" data-sec="packCard"><div class="c4"></div>'+logoH('lge')+'<div class="big anim fly" style="--d:.3s">Thank you</div><div class="sm anim fly" style="--d:.6s">'+esc(((M.client||'Pack')+' · '+(M.pack||'WBR')+(M.date?' · '+X.long(M.date):'')).toUpperCase())+'</div></section>';
   html+='<div class="flash" id="flash"></div><div class="navzone l" id="nzL"></div><div class="navzone r" id="nzR"></div>';
-  $('#stage').innerHTML=html;var stg=$('#stage'),flh=$('#flash');['title'].concat(X.order(M,store.custom)).forEach(function(k){$$('#stage > .slide[data-key="'+k+'"]').forEach(function(n){stg.insertBefore(n,flh);});});
+  $('#stage').innerHTML=html;var stg=$('#stage'),flh=$('#flash');stg.style.setProperty('--lgimg',(M.logo&&okImg(M.logo.data))?'url("'+M.logo.data+'")':'none');['title'].concat(X.order(M,store.custom)).forEach(function(k){$$('#stage > .slide[data-key="'+k+'"]').forEach(function(n){stg.insertBefore(n,flh);});});
   slides=$$('#stage .slide');$('#dots').innerHTML=slides.map(function(_,i){return '<i data-i="'+i+'"></i>';}).join('');
   $('#nzL').onclick=function(){go(si-1);};$('#nzR').onclick=function(){go(si+1);};}
 
