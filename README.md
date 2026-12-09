@@ -1,5 +1,7 @@
 # HTML to Text
 
+> This repository also contains a separate barber booking app: see [`barber-booking/`](barber-booking/README.md).
+
 Upload an HTML file and get its source code as plain text you can copy, paste or download.
 Every upload is saved to a history you can open from any PC, protected by a password.
 

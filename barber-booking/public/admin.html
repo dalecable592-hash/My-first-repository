@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Shop admin</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✂️</text></svg>">
+  <style>
+    :root {
+      --bg: #f5f2ed; --panel: #ffffff; --text: #1d1a17; --muted: #6d655d; --border: #e2dbd2;
+      --accent: #a5482a; --accent-text: #ffffff; --ok: #2f7d4f; --ok-soft: #e4f2e9;
+      --warn: #8a5a00; --warn-soft: #fbefd5; --err: #b42318; --err-soft: #fde7e4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #15130f; --panel: #1f1c18; --text: #efe9e2; --muted: #a39a90; --border: #38332d;
+        --accent: #e07a55; --accent-text: #1a0d07; --ok: #6cc58f; --ok-soft: #1c3226;
+        --warn: #f0c060; --warn-soft: #3a2f14; --err: #ff8a80; --err-soft: #3d1d1a;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
+    h1 { font-size: 1.4rem; margin: 0 0 14px; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    button, input, select { font: inherit; }
+    button { padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+    button.danger { color: var(--err); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    input[type=text], input[type=tel], input[type=password], input[type=date] {
+      padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); min-width: 0;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tabs button[aria-selected="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px 6px; border-top: 1px solid var(--border); vertical-align: top; }
+    th { font-size: .8rem; color: var(--muted); font-weight: 600; border-top: 0; }
+    .scroll { overflow-x: auto; }
+    .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+    .confirmed, .sent { background: var(--ok-soft); color: var(--ok); }
+    .pending, .logged { background: var(--warn-soft); color: var(--warn); }
+    .cancelled, .expired, .failed { background: var(--err-soft); color: var(--err); }
+    .muted { color: var(--muted); }
+    a { color: var(--accent); }
+    .msg { border-top: 1px solid var(--border); padding: 10px 0; }
+    .msg:first-child { border-top: 0; }
+    .msg pre { white-space: pre-wrap; margin: 6px 0 0; font: inherit; color: var(--muted); }
+    .error { color: var(--err); min-height: 1em; margin: 8px 0 0; }
+    .barber-row input[type=text] { width: 9em; }
+    .barber-row input[type=tel] { width: 12em; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>✂️ Shop admin</h1>
+
+  <form class="panel" id="login">
+    <label for="pw">Admin password</label>
+    <div class="row" style="margin-top:6px">
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <button class="primary">Sign in</button>
+    </div>
+    <p class="error" id="login-error"></p>
+  </form>
+
+  <div id="app" hidden>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="bookings" aria-selected="true">Bookings</button>
+      <button role="tab" data-tab="barbers" aria-selected="false">Barbers</button>
+      <button role="tab" data-tab="messages" aria-selected="false">WhatsApp log</button>
+      <button id="logout" style="margin-left:auto">Sign out</button>
+    </div>
+
+    <div class="panel" data-pane="bookings">
+      <div class="row">
+        <button id="prev" aria-label="Previous day">‹</button>
+        <input id="date" type="date">
+        <button id="next" aria-label="Next day">›</button>
+        <button id="today">Today</button>
+        <span class="muted" id="count"></span>
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th>Time</th><th>Barber</th><th>Customer</th><th>Payment</th><th>Status</th><th></th></tr></thead>
+        <tbody id="bookings"></tbody>
+      </table></div>
+      <p class="error" id="bookings-error"></p>
+    </div>
+
+    <div class="panel" data-pane="barbers" hidden>
+      <p class="muted" style="margin-top:0">Each barber gets a WhatsApp message for every new booking and their schedule every morning.</p>
+      <div id="barbers"></div>
+      <form class="row" id="add-barber" style="margin-top:14px">
+        <input id="new-name" type="text" placeholder="Name" required>
+        <input id="new-wa" type="tel" placeholder="WhatsApp, e.g. +234 801…">
+        <button class="primary">Add barber</button>
+      </form>
+      <p class="error" id="barbers-error"></p>
+    </div>
+
+    <div class="panel" data-pane="messages" hidden>
+      <div id="messages"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let pw = '';
+try { pw = sessionStorage.getItem('adminpw') || ''; } catch {}
+
+async function api(path, opts = {}) {
+  const r = await fetch('/api/admin' + path, { ...opts, headers: { 'content-type': 'application/json', 'x-admin-password': pw } });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401) { signOut(); throw new Error('Wrong password.'); }
+  if (!r.ok) throw new Error(data.error || 'Request failed.');
+  return data;
+}
+
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  for (const k of kids) e.append(k);
+  return e;
+}
+const pill = (cls, text) => el('span', { className: `pill ${cls}`, textContent: text });
+
+function localToday() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+function shift(date, n) {
+  const d = new Date(date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10);
+}
+
+// ---------- bookings ----------
+async function loadBookings() {
+  const date = $('date').value;
+  $('bookings-error').textContent = '';
+  const body = $('bookings');
+  body.replaceChildren(el('tr', {}, el('td', { colSpan: 6, className: 'muted', textContent: 'Loading…' })));
+  try {
+    const { bookings } = await api(`/bookings?date=${date}`);
+    const live = bookings.filter(b => b.status === 'confirmed').length;
+    $('count').textContent = `${live} confirmed`;
+    body.replaceChildren();
+    if (!bookings.length) body.append(el('tr', {}, el('td', { colSpan: 6, className: 'muted', textContent: 'No bookings on this day.' })));
+    for (const b of bookings) {
+      const cancel = el('button', { className: 'danger', textContent: 'Cancel' });
+      cancel.hidden = b.status === 'cancelled' || b.status === 'expired';
+      cancel.onclick = async () => {
+        if (!confirm(`Cancel ${b.name}'s booking at ${b.time}? ${b.status === 'confirmed' ? 'They will get a WhatsApp message.' : ''}${b.paid ? '\n\nThey paid online: refund them in your Stripe dashboard.' : ''}`)) return;
+        try { await api(`/bookings/${encodeURIComponent(b.id)}/cancel`, { method: 'POST' }); loadBookings(); }
+        catch (e) { $('bookings-error').textContent = e.message; }
+      };
+      body.append(el('tr', {},
+        el('td', {}, el('b', { textContent: b.time })),
+        el('td', { textContent: b.barberName }),
+        el('td', {}, b.name, el('br'), el('a', { href: `https://wa.me/${b.phone.replace('+', '')}`, target: '_blank', rel: 'noopener', textContent: b.phone })),
+        el('td', { textContent: b.paid ? `Paid ${b.price}` : b.pay === 'online' ? 'Online (unpaid)' : 'At shop' }),
+        el('td', {}, pill(b.status, b.status)),
+        el('td', {}, cancel)));
+    }
+  } catch (e) { body.replaceChildren(); $('bookings-error').textContent = e.message; }
+}
+$('date').onchange = loadBookings;
+$('prev').onclick = () => { $('date').value = shift($('date').value, -1); loadBookings(); };
+$('next').onclick = () => { $('date').value = shift($('date').value, 1); loadBookings(); };
+$('today').onclick = () => { $('date').value = localToday(); loadBookings(); };
+
+// ---------- barbers ----------
+async function loadBarbers() {
+  $('barbers-error').textContent = '';
+  const box = $('barbers');
+  try {
+    const { barbers } = await api('/barbers');
+    box.replaceChildren();
+    if (!barbers.length) box.append(el('p', { className: 'muted', textContent: 'No barbers yet. Add your first one below.' }));
+    for (const b of barbers) {
+      const name = el('input', { type: 'text', value: b.name, ariaLabel: 'Name' });
+      const wa = el('input', { type: 'tel', value: b.whatsapp || '', placeholder: 'WhatsApp number', ariaLabel: 'WhatsApp number' });
+      const active = el('input', { type: 'checkbox', checked: b.active !== false });
+      const save = el('button', { textContent: 'Save' });
+      const send = el('button', { textContent: 'Send today\'s schedule', disabled: !b.whatsapp });
+      const del = el('button', { className: 'danger', textContent: 'Remove' });
+      save.onclick = () => act(() => api(`/barbers/${b.id}`, { method: 'PUT', body: JSON.stringify({ name: name.value, whatsapp: wa.value, active: active.checked }) }), 'Saved.');
+      send.onclick = () => act(() => api(`/barbers/${b.id}/send-schedule`, { method: 'POST', body: JSON.stringify({ date: localToday() }) }), `Schedule sent to ${b.name}.`);
+      del.onclick = () => confirm(`Remove ${b.name}? Their existing bookings stay.`) && act(() => api(`/barbers/${b.id}`, { method: 'DELETE' }));
+      box.append(el('div', { className: 'row barber-row', style: 'padding:8px 0;border-top:1px solid var(--border)' },
+        name, wa, el('label', { className: 'row', style: 'gap:4px' }, active, 'Taking bookings'), save, send, del));
+    }
+  } catch (e) { $('barbers-error').textContent = e.message; }
+}
+async function act(fn, okText) {
+  $('barbers-error').textContent = '';
+  try { await fn(); await loadBarbers(); if (okText) { $('barbers-error').style.color = 'var(--ok)'; $('barbers-error').textContent = okText; } }
+  catch (e) { $('barbers-error').style.color = ''; $('barbers-error').textContent = e.message; }
+}
+$('add-barber').onsubmit = e => {
+  e.preventDefault();
+  act(async () => {
+    await api('/barbers', { method: 'POST', body: JSON.stringify({ name: $('new-name').value, whatsapp: $('new-wa').value }) });
+    $('new-name').value = ''; $('new-wa').value = '';
+  }, 'Barber added.');
+};
+
+// ---------- messages ----------
+async function loadMessages() {
+  const box = $('messages');
+  try {
+    const { messages } = await api('/messages');
+    box.replaceChildren();
+    if (!messages.length) box.append(el('p', { className: 'muted', textContent: 'No messages sent yet.' }));
+    for (const m of messages) {
+      const cls = m.ok ? (m.status === 'sent' ? 'sent' : 'logged') : 'failed';
+      box.append(el('div', { className: 'msg' },
+        el('div', { className: 'row' }, pill(cls, m.ok ? (m.status === 'sent' ? 'sent' : 'not sent: WhatsApp not set up') : 'failed'),
+          el('b', { textContent: m.kind }), el('span', { textContent: `to ${m.to}` }),
+          el('span', { className: 'muted', textContent: new Date(m.at).toLocaleString() })),
+        m.error ? el('div', { className: 'error', textContent: m.error }) : '',
+        el('pre', { textContent: m.text })));
+    }
+  } catch (e) { box.replaceChildren(el('p', { className: 'error', textContent: e.message })); }
+}
+
+// ---------- tabs & sign-in ----------
+const loaders = { bookings: loadBookings, barbers: loadBarbers, messages: loadMessages };
+for (const t of document.querySelectorAll('[data-tab]')) {
+  t.onclick = () => {
+    for (const x of document.querySelectorAll('[data-tab]')) x.setAttribute('aria-selected', String(x === t));
+    for (const p of document.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== t.dataset.tab;
+    loaders[t.dataset.tab]();
+  };
+}
+
+function signOut() {
+  pw = '';
+  try { sessionStorage.removeItem('adminpw'); } catch {}
+  $('app').hidden = true; $('login').hidden = false;
+}
+$('logout').onclick = signOut;
+
+async function start() {
+  const tried = pw;
+  try { await api('/barbers'); }
+  catch (e) { $('login-error').textContent = tried ? e.message : ''; return; }
+  try { sessionStorage.setItem('adminpw', pw); } catch {}
+  $('login').hidden = true; $('app').hidden = false;
+  $('date').value = localToday();
+  loadBookings();
+}
+$('login').onsubmit = e => { e.preventDefault(); pw = $('pw').value; start(); };
+if (pw) start();
+</script>
+</body>
+</html>
