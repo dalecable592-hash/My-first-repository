@@ -29,3 +29,15 @@ The local server keeps files in memory only, so history is lost when it stops.
 
 - Files up to 5 MB each.
 - One shared password; anyone who has it can see and delete the history.
+
+## DAX or Die (Power BI hangman game)
+
+Open `/dax-or-die.html` on the deployed site. Take a selfie (or upload a photo), then answer
+60 shuffled multiple-choice Power BI questions. Every wrong answer knocks a bar out of the bar chart
+you're standing on; five wrong answers and you hang, with absurd causes of death popping up.
+
+- Scores go to a shared leaderboard (`/api/scores`, Netlify Function `netlify/functions/scores.mjs`,
+  stored in the `dax-or-die-scores` Netlify Blobs store). It needs no password; the top 200 are kept.
+- Your photo stays in your browser. Only a small 72×72 thumbnail is saved with your score.
+- Questions and death messages are the `QUESTIONS` and `DEATHS` lists in `public/dax-or-die.html`.
+- Scores are worked out in the browser, so a determined player could fake one.
