@@ -53,6 +53,9 @@ export function verifyStripeSignature(rawBody, header, secret, nowSeconds, toler
 
 export function createApp({ store, messenger, payments, config: cfg, now = () => new Date() }) {
   const price = formatMoney(cfg.priceMinor, cfg.currency);
+  // Without Twilio, messages can't be sent in the background. People send them from their own
+  // WhatsApp instead, through wa.me links with the text already filled in.
+  const autoWhatsApp = messenger.mode !== 'log';
   const local = () => localParts(now(), cfg.timezone);
 
   // ---------- storage helpers ----------
@@ -116,12 +119,49 @@ export function createApp({ store, messenger, payments, config: cfg, now = () =>
       (lines.length ? lines.join('\n') : 'No bookings yet.');
   }
 
+  const barberMessage = b =>
+    `Hi ${b.barberName}, I've booked a cut ✂️\n${b.name} (${b.phone})\n${prettyDate(b.date)} at ${b.time}\n` +
+    `${b.paid ? `Paid online (${price})` : `Paying at the shop (${price})`}`;
+
+  const reminderText = b => {
+    const weeks = Math.round(cfg.reminderDays / 7);
+    const link = cfg.siteUrl ? `\nBook your next cut: ${cfg.siteUrl}` : '';
+    return `Hi ${b.name} 👋 It's been ${weeks} weeks since your last cut with ${b.barberName} at ${cfg.shopName}. ` +
+      `Time for a fresh one?${link}`;
+  };
+
+  // What the customer sees after booking; in link mode it includes the barber's WhatsApp message.
+  async function customerView(b) {
+    const view = publicBooking(b);
+    if (autoWhatsApp || b.status !== 'confirmed') return view;
+    const barber = (await getBarbers()).find(x => x.id === b.barberId);
+    return barber?.whatsapp
+      ? { ...view, barberWhatsapp: barber.whatsapp, barberMessage: barberMessage(b) }
+      : view;
+  }
+
+  // Confirmed bookings from at least REMINDER_DAYS ago whose customer hasn't been reminded
+  // and hasn't booked again since.
+  async function dueReminders(today, spanDays) {
+    const out = [];
+    for (let back = cfg.reminderDays; back < cfg.reminderDays + spanDays; back++) {
+      for (const b of await dayBookings(addDays(today, -back))) {
+        if (b.status !== 'confirmed' || !b.remind || b.remindedAt) continue;
+        const c = await store.get(`c/${b.phone}`, { type: 'json' });
+        if (c && c.lastDate > b.date) continue;
+        out.push(b);
+      }
+    }
+    return out;
+  }
+
   async function afterConfirm(b) {
     const barber = (await getBarbers()).find(x => x.id === b.barberId);
     const cKey = `c/${b.phone}`;
     const c = await store.get(cKey, { type: 'json' });
     if (!c || c.lastDate <= b.date) await store.setJSON(cKey, { name: b.name, lastDate: b.date });
 
+    if (!autoWhatsApp) return; // the customer sends it from the confirmation page instead
     const jobs = [];
     if (barber?.whatsapp) {
       const head = `✂️ New booking\n${b.name} (${b.phone})\n${prettyDate(b.date)} at ${b.time}\n` +
@@ -169,7 +209,7 @@ export function createApp({ store, messenger, payments, config: cfg, now = () =>
   async function shopInfo() {
     const barbers = (await getBarbers()).filter(b => b.active !== false).map(b => ({ id: b.id, name: b.name }));
     return json(200, {
-      name: cfg.shopName, price, paymentsEnabled: !!payments.enabled,
+      name: cfg.shopName, price, paymentsEnabled: !!payments.enabled, autoWhatsApp,
       slotMinutes: cfg.slotMinutes, dates: bookableDates(), barbers,
     });
   }
@@ -235,7 +275,7 @@ export function createApp({ store, messenger, payments, config: cfg, now = () =>
     }
 
     await afterConfirm(booking);
-    return json(201, { ...publicBooking(booking), token: booking.token });
+    return json(201, { ...(await customerView(booking)), token: booking.token });
   }
 
   async function loadOwnBooking(id, token) {
@@ -251,10 +291,10 @@ export function createApp({ store, messenger, payments, config: cfg, now = () =>
     if (b.status === 'pending' && body.sessionId && payments.enabled) {
       if (await payments.isPaid(String(body.sessionId), id)) {
         const done = await confirmBooking(id, body.token, { paid: true });
-        if (done) return json(200, publicBooking(done));
+        if (done) return json(200, await customerView(done));
       }
     }
-    return json(200, publicBooking(b));
+    return json(200, await customerView(b));
   }
 
   async function customerCancel(req, id) {
@@ -305,6 +345,10 @@ export function createApp({ store, messenger, payments, config: cfg, now = () =>
         return { ...cur, status: 'cancelled', cancelledAt: now().toISOString() };
       });
       if (!b) return json(404, { error: 'Not found.' });
+      if (was === 'confirmed' && !autoWhatsApp) {
+        return json(200, { ...publicBooking(b), phone: b.phone,
+          message: `Hi ${b.name}, your booking at ${cfg.shopName} on ${prettyDate(b.date)} at ${b.time} has been cancelled. Please contact us or book a new time.` });
+      }
       if (was === 'confirmed') {
         await notify(b.phone, `Hi ${b.name}, your booking at ${cfg.shopName} on ${prettyDate(b.date)} at ${b.time} has been cancelled. ` +
           'Please contact us or book a new time.', 'cancellation');
@@ -346,6 +390,11 @@ export function createApp({ store, messenger, payments, config: cfg, now = () =>
         await saveBarbers(list.filter(b => b.id !== id));
         return json(200, { ok: true });
       }
+      if (m === 'GET' && action === 'schedule') {
+        const date = url.searchParams.get('date');
+        const d = DATE_RE.test(date || '') ? date : local().date;
+        return json(200, { whatsapp: barber.whatsapp, text: await scheduleText(barber, d) });
+      }
       if (m === 'POST' && action === 'send-schedule') {
         if (!barber.whatsapp) return json(400, { error: 'This barber has no WhatsApp number.' });
         const body = (await readBody(req)) || {};
@@ -353,6 +402,18 @@ export function createApp({ store, messenger, payments, config: cfg, now = () =>
         const r = await notify(barber.whatsapp, await scheduleText(barber, date), 'schedule');
         return r.ok ? json(200, { ok: true, status: r.status }) : json(502, { error: `WhatsApp failed: ${r.error}` });
       }
+    }
+
+    if (area === 'reminders' && m === 'GET') {
+      const list = await dueReminders(local().date, 60);
+      return json(200, { autoWhatsApp, reminders: list.map(b => ({
+        id: b.id, name: b.name, phone: b.phone, date: b.date, barberName: b.barberName, text: reminderText(b),
+      })) });
+    }
+    if (area === 'reminders' && m === 'POST' && action === 'done') {
+      const key = keyOf(id);
+      const b = key && (await setStatus(key, cur => ({ ...cur, remindedAt: now().toISOString() })));
+      return b ? json(200, { ok: true }) : json(404, { error: 'Not found.' });
     }
 
     if (area === 'messages' && m === 'GET') {
@@ -377,7 +438,7 @@ export function createApp({ store, messenger, payments, config: cfg, now = () =>
         if (!seg[1] && m === 'POST') return await createBooking(req, url);
         if (seg[1] && !seg[2] && m === 'GET') {
           const b = await loadOwnBooking(seg[1], url.searchParams.get('token'));
-          return b ? json(200, publicBooking(b)) : json(404, { error: 'Booking not found.' });
+          return b ? json(200, await customerView(b)) : json(404, { error: 'Booking not found.' });
         }
         if (seg[2] === 'verify' && m === 'POST') return await verifyPayment(req, seg[1]);
         if (seg[2] === 'cancel' && m === 'POST') return await customerCancel(req, seg[1]);
@@ -393,6 +454,7 @@ export function createApp({ store, messenger, payments, config: cfg, now = () =>
 
   // ---------- scheduled jobs ----------
   async function sendDailySchedules(date) {
+    if (!autoWhatsApp) return 0; // sent by hand from the admin page instead
     const barbers = (await getBarbers()).filter(b => b.active !== false && b.whatsapp);
     for (const b of barbers) await notify(b.whatsapp, await scheduleText(b, date), 'schedule');
     return barbers.length;
@@ -401,20 +463,12 @@ export function createApp({ store, messenger, payments, config: cfg, now = () =>
   // Messages customers whose last visit was REMINDER_DAYS ago (checks a 7-day window so a
   // missed run catches up) and who haven't booked again since.
   async function sendReminders(today) {
+    if (!autoWhatsApp) return 0; // listed under "Reminders due" on the admin page instead
     let sent = 0;
-    for (let back = cfg.reminderDays; back < cfg.reminderDays + 7; back++) {
-      for (const b of await dayBookings(addDays(today, -back))) {
-        if (b.status !== 'confirmed' || !b.remind || b.remindedAt) continue;
-        const c = await store.get(`c/${b.phone}`, { type: 'json' });
-        if (c && c.lastDate > b.date) continue;
-        const weeks = Math.round(cfg.reminderDays / 7);
-        const link = cfg.siteUrl ? `\nBook your next cut: ${cfg.siteUrl}` : '';
-        await notify(b.phone,
-          `Hi ${b.name} 👋 It's been ${weeks} weeks since your last cut with ${b.barberName} at ${cfg.shopName}. ` +
-          `Time for a fresh one?${link}`, 'reminder');
-        await setStatus(keyOf(b.id), cur => ({ ...cur, remindedAt: now().toISOString() }));
-        sent++;
-      }
+    for (const b of await dueReminders(today, 7)) {
+      await notify(b.phone, reminderText(b), 'reminder');
+      await setStatus(keyOf(b.id), cur => ({ ...cur, remindedAt: now().toISOString() }));
+      sent++;
     }
     return sent;
   }

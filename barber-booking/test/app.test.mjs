@@ -6,11 +6,11 @@ import { loadConfig } from '../lib/config.mjs';
 import { createFakeStore, createFakePayments } from './fake-store.mjs';
 
 // Wednesday 9 Dec 2026, 08:00 UTC. Shop is open Mon–Sat, 09:00–18:00, 30-minute slots.
-function setup({ payments = createFakePayments(), env = {} } = {}) {
+function setup({ payments = createFakePayments(), env = {}, mode } = {}) {
   const clock = { t: Date.parse('2026-12-09T08:00:00Z') };
   const store = createFakeStore();
   const sent = [];
-  const messenger = { async send(to, body) { sent.push({ to, body }); return { ok: true, status: 'sent' }; } };
+  const messenger = { mode, async send(to, body) { sent.push({ to, body }); return { ok: true, status: 'sent' }; } };
   const config = loadConfig({ ADMIN_PASSWORD: 'pw', STRIPE_WEBHOOK_SECRET: 'whsec_test', SITE_URL: 'https://shop.example', ...env });
   const app = createApp({ store, messenger, payments, config, now: () => new Date(clock.t) });
   const call = async (method, path, body, headers = {}) => {
@@ -197,4 +197,26 @@ test('bad settings fall back to safe defaults instead of crashing', () => {
   assert.equal(c.closeTime, '18:00');
   assert.deepEqual(c.openDays, [1, 2, 3, 4, 5, 6]);
   assert.equal(loadConfig({ SHOP_TIMEZONE: ' Africa/Lagos ' }).timezone, 'Africa/Lagos');
+});
+
+test('without Twilio, the customer gets a WhatsApp link for the barber and admin lists reminders', async () => {
+  const ctx = setup({ mode: 'log' });
+  const mike = await withBarber(ctx);
+  assert.equal((await ctx.call('GET', '/shop')).body.autoWhatsApp, false);
+  const r = await book(ctx, mike.id);
+  assert.equal(r.body.barberWhatsapp, '+2348011112222');
+  assert.match(r.body.barberMessage, /Hi Mike, I've booked a cut/);
+  assert.match(r.body.barberMessage, /Ada \(\+2348030000000\)/);
+  assert.equal(ctx.sent.length, 0, 'nothing sent in the background');
+
+  const sched = await ctx.admin('GET', `/barbers/${mike.id}/schedule?date=2026-12-10`);
+  assert.match(sched.body.text, /10:00 — Ada/);
+
+  ctx.clock.t = Date.parse('2027-01-05T10:00:00Z');
+  assert.equal(await ctx.app.jobs.sendReminders('2027-01-05'), 0);
+  const due = await ctx.admin('GET', '/reminders');
+  assert.equal(due.body.reminders.length, 1);
+  assert.match(due.body.reminders[0].text, /3 weeks since your last cut/);
+  await ctx.admin('POST', `/reminders/${due.body.reminders[0].id}/done`);
+  assert.equal((await ctx.admin('GET', '/reminders')).body.reminders.length, 0);
 });

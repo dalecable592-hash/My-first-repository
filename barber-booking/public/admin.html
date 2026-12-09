@@ -45,6 +45,7 @@
     .cancelled, .expired, .failed { background: var(--err-soft); color: var(--err); }
     .muted { color: var(--muted); }
     a { color: var(--accent); }
+    a.wa { display: inline-block; padding: 7px 12px; border-radius: 8px; background: #1fa855; color: #fff; text-decoration: none; font-weight: 600; }
     .msg { border-top: 1px solid var(--border); padding: 10px 0; }
     .msg:first-child { border-top: 0; }
     .msg pre { white-space: pre-wrap; margin: 6px 0 0; font: inherit; color: var(--muted); }
@@ -71,6 +72,7 @@
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="bookings" aria-selected="true">Bookings</button>
       <button role="tab" data-tab="barbers" aria-selected="false">Barbers</button>
+      <button role="tab" data-tab="reminders" aria-selected="false">Reminders due</button>
       <button role="tab" data-tab="messages" aria-selected="false">WhatsApp log</button>
       <button id="logout" style="margin-left:auto">Sign out</button>
     </div>
@@ -95,10 +97,15 @@
       <div id="barbers"></div>
       <form class="row" id="add-barber" style="margin-top:14px">
         <input id="new-name" type="text" placeholder="Name" required>
-        <input id="new-wa" type="tel" placeholder="WhatsApp, e.g. +234 801…">
+        <input id="new-wa" type="tel" placeholder="WhatsApp, e.g. +263 77…">
         <button class="primary">Add barber</button>
       </form>
       <p class="error" id="barbers-error"></p>
+    </div>
+
+    <div class="panel" data-pane="reminders" hidden>
+      <p class="muted" style="margin-top:0" id="reminders-intro"></p>
+      <div id="reminders"></div>
     </div>
 
     <div class="panel" data-pane="messages" hidden>
@@ -125,6 +132,7 @@ function el(tag, props = {}, ...kids) {
   for (const k of kids) e.append(k);
   return e;
 }
+const waLink = (phone, text) => `https://wa.me/${String(phone).replace('+', '')}?text=${encodeURIComponent(text)}`;
 const pill = (cls, text) => el('span', { className: `pill ${cls}`, textContent: text });
 
 function localToday() {
@@ -152,8 +160,13 @@ async function loadBookings() {
       cancel.hidden = b.status === 'cancelled' || b.status === 'expired';
       cancel.onclick = async () => {
         if (!confirm(`Cancel ${b.name}'s booking at ${b.time}? ${b.status === 'confirmed' ? 'They will get a WhatsApp message.' : ''}${b.paid ? '\n\nThey paid online: refund them in your Stripe dashboard.' : ''}`)) return;
-        try { await api(`/bookings/${encodeURIComponent(b.id)}/cancel`, { method: 'POST' }); loadBookings(); }
-        catch (e) { $('bookings-error').textContent = e.message; }
+        const tab = b.status === 'confirmed' ? window.open('', '_blank') : null; // opened now so it isn't blocked
+        try {
+          const r = await api(`/bookings/${encodeURIComponent(b.id)}/cancel`, { method: 'POST' });
+          if (tab) { if (r.message) tab.location = waLink(r.phone, r.message); else tab.close(); }
+          loadBookings();
+        }
+        catch (e) { tab?.close(); $('bookings-error').textContent = e.message; }
       };
       body.append(el('tr', {},
         el('td', {}, el('b', { textContent: b.time })),
@@ -183,10 +196,16 @@ async function loadBarbers() {
       const wa = el('input', { type: 'tel', value: b.whatsapp || '', placeholder: 'WhatsApp number', ariaLabel: 'WhatsApp number' });
       const active = el('input', { type: 'checkbox', checked: b.active !== false });
       const save = el('button', { textContent: 'Save' });
-      const send = el('button', { textContent: 'Send today\'s schedule', disabled: !b.whatsapp });
+      const send = el('button', { textContent: 'WhatsApp today\'s schedule', disabled: !b.whatsapp });
       const del = el('button', { className: 'danger', textContent: 'Remove' });
       save.onclick = () => act(() => api(`/barbers/${b.id}`, { method: 'PUT', body: JSON.stringify({ name: name.value, whatsapp: wa.value, active: active.checked }) }), 'Saved.');
-      send.onclick = () => act(() => api(`/barbers/${b.id}/send-schedule`, { method: 'POST', body: JSON.stringify({ date: localToday() }) }), `Schedule sent to ${b.name}.`);
+      send.onclick = async () => {
+        const tab = window.open('', '_blank'); // opened now so the browser doesn't block it
+        try {
+          const r = await api(`/barbers/${b.id}/schedule?date=${localToday()}`);
+          tab.location = waLink(r.whatsapp, r.text);
+        } catch (e) { tab?.close(); $('barbers-error').textContent = e.message; }
+      };
       del.onclick = () => confirm(`Remove ${b.name}? Their existing bookings stay.`) && act(() => api(`/barbers/${b.id}`, { method: 'DELETE' }));
       box.append(el('div', { className: 'row barber-row', style: 'padding:8px 0;border-top:1px solid var(--border)' },
         name, wa, el('label', { className: 'row', style: 'gap:4px' }, active, 'Taking bookings'), save, send, del));
@@ -205,6 +224,31 @@ $('add-barber').onsubmit = e => {
     $('new-name').value = ''; $('new-wa').value = '';
   }, 'Barber added.');
 };
+
+// ---------- reminders ----------
+async function loadReminders() {
+  const box = $('reminders');
+  box.replaceChildren(el('p', { className: 'muted', textContent: 'Loading…' }));
+  try {
+    const { reminders, autoWhatsApp } = await api('/reminders');
+    $('reminders-intro').textContent = autoWhatsApp
+      ? 'These are sent automatically each morning. You can also send one now.'
+      : 'Customers whose last cut was 3 or more weeks ago. Tap WhatsApp, press send, and they drop off this list.';
+    box.replaceChildren();
+    if (!reminders.length) box.append(el('p', { className: 'muted', textContent: 'Nobody is due a reminder right now.' }));
+    for (const r of reminders) {
+      const wa = el('a', { className: 'wa', href: waLink(r.phone, r.text), target: '_blank', rel: 'noopener', textContent: 'WhatsApp' });
+      const row = el('div', { className: 'msg' },
+        el('div', { className: 'row' }, el('b', { textContent: r.name }), el('span', { className: 'muted', textContent: r.phone }),
+          el('span', { className: 'muted', textContent: `last cut ${r.date} with ${r.barberName}` })),
+        el('pre', { textContent: r.text }), wa);
+      wa.onclick = async () => {
+        try { await api(`/reminders/${encodeURIComponent(r.id)}/done`, { method: 'POST' }); row.remove(); } catch {}
+      };
+      box.append(row);
+    }
+  } catch (e) { box.replaceChildren(el('p', { className: 'error', textContent: e.message })); }
+}
 
 // ---------- messages ----------
 async function loadMessages() {
@@ -226,7 +270,7 @@ async function loadMessages() {
 }
 
 // ---------- tabs & sign-in ----------
-const loaders = { bookings: loadBookings, barbers: loadBarbers, messages: loadMessages };
+const loaders = { bookings: loadBookings, barbers: loadBarbers, reminders: loadReminders, messages: loadMessages };
 for (const t of document.querySelectorAll('[data-tab]')) {
   t.onclick = () => {
     for (const x of document.querySelectorAll('[data-tab]')) x.setAttribute('aria-selected', String(x === t));

@@ -3,8 +3,9 @@
 A booking site for a barbershop.
 
 - **Customers** pick a barber, a day and a free time, then book. They can pay online by card (Stripe) or choose to pay at the shop.
-- **Barbers** get a WhatsApp message for every new booking with their updated schedule for that day, and their full schedule every morning.
-- **Customers** get a WhatsApp confirmation, then a reminder **3 weeks** after their visit to come back. No reminder is sent if they have already booked again, or if they unticked the reminder box.
+- **Barbers** get each new booking on WhatsApp, and their schedule for the day.
+- **Customers** get a reminder **3 weeks** after their visit to come back, unless they have already booked again or unticked the reminder box.
+- WhatsApp works with no setup through WhatsApp links (people press send), or fully automatically through Twilio. See [WhatsApp](#whatsapp).
 - **The shop** has an admin page (`/admin.html`) to add barbers and their WhatsApp numbers, see and cancel bookings by day, and read a log of every WhatsApp message sent.
 
 It runs on Netlify: the pages are in `public/`, the API is a Netlify Function (`netlify/functions/api.mjs`), the reminders and morning schedules are a scheduled function that runs every hour (`netlify/functions/hourly.mjs`), and data is kept in Netlify Blobs.
@@ -43,14 +44,20 @@ Locally, data is in memory, online payment is simulated (it goes straight to "pa
 | `REMINDER_HOUR` / `SCHEDULE_HOUR` | `10` / `7` | Local hour the reminders / morning schedules go out |
 | `SITE_URL` | Netlify's URL | Link put in reminder messages |
 
-### WhatsApp (Twilio)
+### WhatsApp
+
+**Without any setup (the default)**, the app uses WhatsApp links, like a "chat on WhatsApp" button. Nothing is sent in the background; people press send in their own WhatsApp:
+
+- After booking, the customer taps **Send to (barber) on WhatsApp**. Their WhatsApp opens with the booking typed in, and they press send.
+- On the admin page, **Reminders due** lists customers whose last cut was 3+ weeks ago. Tap **WhatsApp** and press send.
+- On the admin page, **Barbers → WhatsApp today's schedule** opens the barber's schedule ready to send.
+
+**For fully automatic messages**, connect Twilio. Bookings, morning schedules and 3-week reminders are then sent by themselves:
 
 1. Create a Twilio account and turn on WhatsApp (start with the **WhatsApp Sandbox** to test).
 2. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_WHATSAPP_FROM` (your Twilio WhatsApp number, e.g. `+14155238886` for the sandbox).
 
-In the sandbox, every barber and customer must first send the join code to the sandbox number. For real use you need your own WhatsApp Business sender in Twilio. WhatsApp only lets a business send free-form text to someone who messaged it in the last 24 hours; other messages, such as the 3-week reminder, must use templates that WhatsApp has approved. If messages show as failed in the WhatsApp log with a template error, register templates in Twilio that match the wording in `lib/app.mjs`.
-
-Until Twilio is set up, nothing is sent; messages only appear in the admin WhatsApp log.
+In the sandbox, every barber and customer must first send the join code to the sandbox number. For real use you need your own WhatsApp Business sender in Twilio, and messages to people who haven't written to you in the last 24 hours (such as the reminder) must use templates approved by WhatsApp.
 
 ### Online payment (Stripe)
 
