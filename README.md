@@ -1,6 +1,6 @@
 # DAX or Die + HTML to Text
 
-The site's home page is the DAX or Die game (below). The HTML to Text tool is at `/html-to-text.html`.
+The site's home page is the DAX or Die game (below). Skyline Swing is at `/swing.html`, and the HTML to Text tool is at `/html-to-text.html`.
 
 ## HTML to Text
 
@@ -46,3 +46,14 @@ you're standing on; five wrong answers and you hang, with absurd causes of death
 - Your photo stays in your browser. Only a small 72×72 thumbnail is saved with your score.
 - Questions and death messages are the `QUESTIONS` and `DEATHS` lists in `public/index.html`.
 - Scores are worked out in the browser, so a determined player could fake one.
+
+## Skyline Swing (web-swinging game)
+
+Open `/swing.html`. Swing around a 3D city at sunset with an original web-slinging hero.
+
+- **Free roam:** collect 60 gold tokens. **Ring race:** fly through 12 rings in order; times go to a
+  shared leaderboard (`/api/race-times`, Netlify Function `netlify/functions/race-times.mjs`,
+  Netlify Blobs store `skyline-race-times`).
+- The city and race course come from a fixed random seed, so everyone races the same course.
+- Mouse and keyboard on a computer, on-screen stick and buttons on a phone.
+- 3D graphics use three.js r128 (MIT licence), served from `public/vendor/`.

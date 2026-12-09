@@ -16,7 +16,8 @@
   .logo i { width: 7px; background: var(--yellow); border-radius: 2px; }
   header h1 { margin: 0; font-size: 22px; letter-spacing: .5px; }
   header small { color: var(--muted); }
-  header .mute { margin-left: auto; font-size: 20px; padding: 6px 12px; background: transparent; }
+  header .navlink { margin-left: auto; color: var(--yellow); text-decoration: none; font-size: 14px; white-space: nowrap; }
+  header .mute { margin-left: 8px; font-size: 20px; padding: 6px 12px; background: transparent; }
   main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
   .hidden { display: none !important; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
@@ -107,6 +108,7 @@
 <header>
   <div class="logo" aria-hidden="true"><i style="height:40%"></i><i style="height:70%"></i><i style="height:100%"></i></div>
   <div><h1>DAX or Die</h1><small>Five wrong answers and your refresh fails. Permanently.</small></div>
+  <a class="navlink" href="/swing.html">🕸️ Skyline Swing</a>
   <button id="mute" class="mute" title="Sound on/off" aria-label="Mute sound">🔊</button>
 </header>
 
