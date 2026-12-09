@@ -29,3 +29,10 @@ The local server keeps files in memory only, so history is lost when it stops.
 
 - Files up to 5 MB each.
 - One shared password; anyone who has it can see and delete the history.
+
+## Paintball Pop-Up game
+
+`public/paintball/` is a small browser game: the target pops up from behind tires, barrels and
+crates (or runs between them) and you tag him with paint. Open `public/paintball/index.html`
+through any static server, or visit `/paintball/` on the deployed Netlify site.
+To use a different target, replace `public/paintball/target.png` with a cut-out PNG (transparent background).
