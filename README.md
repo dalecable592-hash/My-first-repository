@@ -40,6 +40,7 @@ Open the site's home page. Take a selfie (or upload a photo), then answer
 60 shuffled multiple-choice Power BI questions. Every wrong answer knocks a bar out of the bar chart
 you're standing on; five wrong answers and you hang, with absurd causes of death popping up.
 
+- Sound effects are generated in the browser (no audio files); the 🔊 button mutes them.
 - Scores go to a shared leaderboard (`/api/scores`, Netlify Function `netlify/functions/scores.mjs`,
   stored in the `dax-or-die-scores` Netlify Blobs store). It needs no password; the top 200 are kept.
 - Your photo stays in your browser. Only a small 72×72 thumbnail is saved with your score.

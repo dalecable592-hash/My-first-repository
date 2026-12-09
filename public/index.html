@@ -16,6 +16,7 @@
   .logo i { width: 7px; background: var(--yellow); border-radius: 2px; }
   header h1 { margin: 0; font-size: 22px; letter-spacing: .5px; }
   header small { color: var(--muted); }
+  header .mute { margin-left: auto; font-size: 20px; padding: 6px 12px; background: transparent; }
   main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
   .hidden { display: none !important; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
@@ -106,6 +107,7 @@
 <header>
   <div class="logo" aria-hidden="true"><i style="height:40%"></i><i style="height:70%"></i><i style="height:100%"></i></div>
   <div><h1>DAX or Die</h1><small>Five wrong answers and your refresh fails. Permanently.</small></div>
+  <button id="mute" class="mute" title="Sound on/off" aria-label="Mute sound">🔊</button>
 </header>
 
 <main>
@@ -273,6 +275,85 @@ const DEATHS = [
   "Your bum crack was removed by a designer who said it was 'gridline clutter'.",
 ];
 
+// ---------- Sound effects (synthesised with Web Audio, so there are no files to load) ----------
+const Sound = (() => {
+  let ctx = null, muted = false;
+  try { muted = localStorage.getItem('daxOrDieMuted') === '1'; } catch {}
+  function ac() {
+    if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C(); }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function tone(freq, start, dur, { type = 'sine', vol = 0.2, slideTo = null, vibrato = 0 } = {}) {
+    const a = ac(); if (!a || muted) return;
+    const t = a.currentTime + start;
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    if (vibrato) {
+      const lfo = a.createOscillator(), depth = a.createGain();
+      lfo.frequency.value = 6; depth.gain.value = vibrato;
+      lfo.connect(depth).connect(o.frequency); lfo.start(t); lfo.stop(t + dur + 0.05);
+    }
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+    g.gain.setValueAtTime(vol, t + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(a.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function noise(start, dur, { vol = 0.3, filter = 800 } = {}) {
+    const a = ac(); if (!a || muted) return;
+    const t = a.currentTime + start;
+    const buf = a.createBuffer(1, Math.max(1, Math.floor(a.sampleRate * dur)), a.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = buf; f.type = 'lowpass'; f.frequency.value = filter; g.gain.value = vol;
+    s.connect(f).connect(g).connect(a.destination);
+    s.start(t);
+  }
+  return {
+    get muted() { return muted; },
+    toggle() {
+      muted = !muted;
+      try { localStorage.setItem('daxOrDieMuted', muted ? '1' : '0'); } catch {}
+      if (!muted) this.click();
+      return muted;
+    },
+    unlock() { ac(); },
+    click() { tone(600, 0, 0.05, { type: 'square', vol: 0.05 }); },
+    shutter() { noise(0, 0.06, { vol: 0.6, filter: 5000 }); noise(0.08, 0.05, { vol: 0.4, filter: 3000 }); },
+    // Pitch climbs with your streak
+    correct(streak) {
+      const up = Math.min(streak, 10) * 40;
+      tone(660 + up, 0, 0.12, { type: 'triangle', vol: 0.22 });
+      tone(990 + up, 0.1, 0.25, { type: 'triangle', vol: 0.22 });
+    },
+    wrong() { tone(140, 0, 0.4, { type: 'sawtooth', vol: 0.12 }); tone(148, 0, 0.4, { type: 'sawtooth', vol: 0.12 }); },
+    // A bar whistles down and thuds, then the rope creaks
+    barFall(lost) {
+      tone(700, 0.15, 0.45, { vol: 0.1, slideTo: 90 });
+      noise(0.6, 0.25, { vol: 0.8, filter: 250 });
+      if (lost >= 2) tone(85, 0.9, 0.7, { type: 'sawtooth', vol: 0.04, slideTo: 140 });
+    },
+    tick(urgent) { tone(urgent ? 1400 : 1100, 0, 0.04, { type: 'square', vol: 0.05 }); },
+    // Trapdoor slam, a drop, then a sad trombone
+    death() {
+      noise(0, 0.2, { vol: 1, filter: 400 });
+      tone(300, 0.05, 0.3, { type: 'sawtooth', vol: 0.08, slideTo: 50 });
+      [[392, 0.7], [370, 1.15], [349, 1.6]].forEach(([f, s]) => tone(f, s, 0.42, { type: 'sawtooth', vol: 0.09 }));
+      tone(330, 2.05, 1.4, { type: 'sawtooth', vol: 0.09, slideTo: 300, vibrato: 8 });
+    },
+    // An error "ding" for each death pop-up
+    popup() { tone(880, 0, 0.09, { type: 'square', vol: 0.05 }); tone(587, 0.09, 0.16, { type: 'square', vol: 0.05 }); },
+    survive() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, i === 3 ? 0.6 : 0.2, { type: 'triangle', vol: 0.2 })); },
+  };
+})();
+
+function showMute() { $('mute').textContent = Sound.muted ? '🔇' : '🔊'; $('mute').setAttribute('aria-label', Sound.muted ? 'Unmute sound' : 'Mute sound'); }
+
 // ---------- Settings ----------
 const LIVES = 5, SECONDS = 20, BAR_COLOURS = ["#118DFF", "#12239E", "#E66C37", "#6B007B", "#E044A7"];
 const $ = id => document.getElementById(id);
@@ -332,7 +413,7 @@ function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop());
 
 $('camOn').onclick = startCamera;
 $('retake').onclick = startCamera;
-$('snap').onclick = () => { const v = $('video'); setFace(squareCrop(v, v.videoWidth, v.videoHeight, true)); };
+$('snap').onclick = () => { Sound.shutter(); const v = $('video'); setFace(squareCrop(v, v.videoWidth, v.videoHeight, true)); };
 $('upload').onclick = () => $('file').click();
 $('file').onchange = () => {
   const f = $('file').files[0];
@@ -403,8 +484,10 @@ function drawStage(el, lost, dead) {
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 $('startBtn').onclick = () => {
+  Sound.unlock();
   const name = $('name').value.trim();
   if (!name) { $('startMsg').textContent = 'Give the coroner a name first.'; $('name').focus(); return; }
+  Sound.click();
   stopCamera();
   if (!face) { setFace(defaultFace()); thumb = null; }
   state = { name, order: shuffle(QUESTIONS), i: 0, score: 0, streak: 0, best: 0, correct: 0, lost: 0, locked: false };
@@ -438,6 +521,7 @@ function nextQuestion() {
   });
   state.locked = false;
   state.started = performance.now();
+  state.lastBeep = null;
   clearInterval(timerId);
   timerId = setInterval(tick, 100);
   tick();
@@ -447,6 +531,8 @@ function tick() {
   const left = Math.max(0, SECONDS - (performance.now() - state.started) / 1000);
   $('timerBar').style.width = `${(left / SECONDS) * 100}%`;
   $('timerBar').style.background = left < 5 ? 'var(--bad)' : 'var(--yellow)';
+  const whole = Math.ceil(left);
+  if (left > 0 && whole <= 5 && whole !== state.lastBeep) { state.lastBeep = whole; Sound.tick(whole <= 2); }
   if (left <= 0) answer(null);
 }
 
@@ -464,10 +550,13 @@ function answer(btn) {
     state.best = Math.max(state.best, state.streak);
     const gained = 100 + Math.round(secsLeft * 5) + Math.min(state.streak - 1, 10) * 10;
     state.score += gained;
+    Sound.correct(state.streak);
     smallToast(`✅ +${gained} points${state.streak > 2 ? ` · ${state.streak} in a row` : ''}`, true);
   } else {
     if (btn) btn.classList.add('wrong');
     state.streak = 0; state.lost++;
+    Sound.wrong();
+    if (state.lost >= LIVES) Sound.death(); else Sound.barFall(state.lost);
     $('stageCard').classList.remove('shake'); void $('stageCard').offsetWidth; $('stageCard').classList.add('shake');
     smallToast(btn ? '❌ Wrong. A bar has left the chart.' : '⏱️ Timed out, like a gateway on a Friday.', false);
   }
@@ -500,6 +589,7 @@ function deathToast(text, delay) {
     t.querySelector('p').textContent = text;
     t.querySelector('header span:last-child').onclick = () => t.remove();
     $('toasts').appendChild(t);
+    Sound.popup();
     setTimeout(() => t.remove(), 6500 - delay / 3);
   }, delay);
 }
@@ -510,7 +600,7 @@ function endGame(died) {
   const deaths = shuffle(DEATHS);
   const cause = died ? deaths[0] : 'Survived all 60 questions. HR is investigating.';
   if (died) deaths.slice(0, 5).forEach((d, k) => deathToast(d, k * 700));
-  else state.score += (LIVES - state.lost) * 500;
+  else { Sound.survive(); state.score += (LIVES - state.lost) * 500; }
 
   $('resultStage').innerHTML = stageSVG('r');
   drawStage($('resultStage'), state.lost, died);
@@ -540,7 +630,10 @@ async function submitScore(cause) {
   }
 }
 
-$('again').onclick = () => { $('toasts').innerHTML = ''; show('startScreen'); loadBoard(); };
+$('mute').onclick = () => { Sound.toggle(); showMute(); };
+showMute();
+
+$('again').onclick = () => { Sound.click(); $('toasts').innerHTML = ''; show('startScreen'); loadBoard(); };
 
 // ---------- Leaderboard ----------
 async function loadBoard(myId) {
