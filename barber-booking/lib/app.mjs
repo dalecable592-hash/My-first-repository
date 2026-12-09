@@ -387,7 +387,7 @@ export function createApp({ store, messenger, payments, config: cfg, now = () =>
       return json(404, { error: 'Not found.' });
     } catch (e) {
       console.error(e);
-      return json(500, { error: 'Something went wrong. Please try again.' });
+      return json(500, { error: `Server error: ${e.message}` });
     }
   }
 

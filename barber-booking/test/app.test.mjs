@@ -187,3 +187,14 @@ test('hourly job sends barbers their schedule once, at the configured hour', asy
   ctx.clock.t = Date.parse('2026-12-10T07:30:00Z');
   assert.deepEqual(await ctx.app.jobs.runHourly(), {}, 'only once a day');
 });
+
+test('bad settings fall back to safe defaults instead of crashing', () => {
+  const c = loadConfig({ SHOP_TIMEZONE: 'Lagos', CURRENCY: 'naira', PRICE: '₦5,000', OPEN_TIME: '9:00', CLOSE_TIME: 'late', OPEN_DAYS: 'mon' });
+  assert.equal(c.timezone, 'UTC');
+  assert.equal(c.currency, 'usd');
+  assert.equal(c.priceMinor, 500000);
+  assert.equal(c.openTime, '09:00');
+  assert.equal(c.closeTime, '18:00');
+  assert.deepEqual(c.openDays, [1, 2, 3, 4, 5, 6]);
+  assert.equal(loadConfig({ SHOP_TIMEZONE: ' Africa/Lagos ' }).timezone, 'Africa/Lagos');
+});
