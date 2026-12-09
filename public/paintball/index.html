@@ -37,12 +37,12 @@
   .stat { background: rgba(255,255,255,0.05); border-radius: 10px; padding: 8px; }
   .stat .v { font-size: 22px; font-weight: 800; color: var(--text); }
   .stat .l { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-  #finalImg { width: 150px; height: auto; display: block; margin: 6px auto 0;
+  #finalImg { width: 110px; height: auto; display: block; margin: 6px auto 0;
     filter: drop-shadow(0 6px 12px rgba(0,0,0,.5)); }
   .big { font-size: 46px; font-weight: 900; color: var(--accent2); margin: 4px 0 0; }
   .new { color: var(--accent); font-weight: 800; }
   @media (max-height: 620px) {
-    .card { padding: 14px 18px; } #finalImg { width: 96px; } .big { font-size: 34px; }
+    .card { padding: 14px 18px; } #finalImg { width: 72px; } .big { font-size: 34px; }
     .stats { margin: 8px 0; gap: 6px; } .stat { padding: 4px; } .stat .v { font-size: 18px; } h1 { font-size: 26px; }
   }
 </style>
@@ -53,11 +53,11 @@
 <div class="overlay" id="startScreen">
   <div class="card">
     <h1><span class="p">Paintball</span> <span class="y">Pop-Up</span></h1>
-    <p>He's hiding behind the tires, barrels and crates. Tag him with paint before he ducks back down!</p>
+    <p>His face is hiding behind the tires, barrels and crates. Tag him with paint before he ducks back down!</p>
     <div class="keys">
       <b>Click / tap</b><span>Shoot</span>
       <b>R / right-click</b><span>Reload (or tap the hopper)</span>
-      <b>Head shot</b><span>+150 · body +100</span>
+      <b>Bullseye</b><span>Middle of the face +150 · anywhere else +100</span>
       <b>Streak</b><span>Hit in a row to raise the multiplier</span>
       <b>M</b><span>Mute sound</span>
     </div>
@@ -68,12 +68,12 @@
 <div class="overlay hidden" id="endScreen">
   <div class="card">
     <h1>Time's up!</h1>
-    <img id="finalImg" alt="The target, covered in paint">
+    <img id="finalImg" alt="The target's face, covered in paint">
     <div class="big" id="finalScore">0</div>
     <div id="bestLine" class="p"></div>
     <div class="stats">
       <div class="stat"><div class="v" id="sHits">0</div><div class="l">Hits</div></div>
-      <div class="stat"><div class="v" id="sHeads">0</div><div class="l">Head shots</div></div>
+      <div class="stat"><div class="v" id="sHeads">0</div><div class="l">Bullseyes</div></div>
       <div class="stat"><div class="v" id="sAcc">0%</div><div class="l">Accuracy</div></div>
       <div class="stat"><div class="v" id="sStreak">0</div><div class="l">Best streak</div></div>
     </div>
@@ -298,8 +298,9 @@ function buildBackground() {
 }
 
 // ---------- the target (photo) ----------
-const IMG_W = 370, IMG_H = 420;
-const HEAD = { x0: 95, x1: 240, y1: 180 };     // head zone in image pixels
+let IMG_W = 180, IMG_H = 280;                  // set from face.png on load
+// bullseye: the middle of the face (eyes, nose, mouth)
+function isBullseye(ix, iy) { const dx = (ix - IMG_W * 0.5) / (IMG_W * 0.3), dy = (iy - IMG_H * 0.55) / (IMG_H * 0.22); return dx * dx + dy * dy < 1; }
 let guyImg, guyAlpha, guyPaint, guyPaintG;
 function resetGuyPaint() {
   guyPaint = makeCanvas(IMG_W, IMG_H);
@@ -310,7 +311,7 @@ function loadGuy() {
   return new Promise((resolve, reject) => {
     const im = new Image();
     im.onload = () => {
-      guyImg = im;
+      guyImg = im; IMG_W = im.naturalWidth; IMG_H = im.naturalHeight;
       const c = makeCanvas(IMG_W, IMG_H), g = c.getContext("2d");
       g.drawImage(im, 0, 0, IMG_W, IMG_H);
       guyAlpha = g.getImageData(0, 0, IMG_W, IMG_H).data;
@@ -318,7 +319,7 @@ function loadGuy() {
       resolve();
     };
     im.onerror = reject;
-    im.src = "target.png";
+    im.src = "face.png";
   });
 }
 
@@ -414,7 +415,7 @@ function spawnCoverPop(d) {
   t.kind = "pop";
   t.x = c.cx + rand(-0.12, 0.12) * c.w;
   t.hiddenTop = c.y + 10 * t.s;
-  t.shownTop = c.y - IMG_H * t.s * rand(0.42, 0.55);
+  t.shownTop = c.y - IMG_H * t.s * rand(0.85, 1.0);
   t.clipY = c.y + 8 * t.s;
   t.hold = holdTime(d);
   return t;
@@ -429,7 +430,7 @@ function spawnLowPop(d) {
     const row = ROWS[ri], t = baseTarget(ri);
     t.kind = "low"; t.x = x;
     t.hiddenTop = row.wallTop + 8 * t.s;
-    t.shownTop = row.wallTop - IMG_H * t.s * rand(0.45, 0.55);
+    t.shownTop = row.wallTop - IMG_H * t.s * rand(0.8, 0.95);
     t.clipY = row.wallTop + 6 * t.s;
     t.hold = holdTime(d) * 0.85;
     return t;
@@ -448,7 +449,7 @@ function spawnRunner(d) {
   t.kind = "run"; t.state = "run"; t.k = 1;
   t.x0 = a.cx; t.x1 = b.cx; t.x = a.cx;
   t.runDur = Math.abs(b.cx - a.cx) / (lerp(260, 520, d) * t.s / 0.42) * rand(0.85, 1.15);
-  t.shownTop = row.wallTop - IMG_H * t.s * 0.47;
+  t.shownTop = row.wallTop - IMG_H * t.s * 0.7;
   t.hiddenTop = row.wallTop + 8 * t.s;
   t.top = t.shownTop;
   t.clipY = row.wallTop + 6 * t.s;
@@ -567,9 +568,9 @@ function impact(x, y, color) {
   if (h.type === "guy") {
     const t = h.t;
     guyPaintG.save(); guyPaintG.globalCompositeOperation = "source-atop";
-    drawSplat(guyPaintG, h.ix, h.iy, rand(20, 28), color);
+    drawSplat(guyPaintG, h.ix, h.iy, rand(16, 22), color);
     guyPaintG.restore();
-    const head = h.iy < HEAD.y1 && h.ix > HEAD.x0 && h.ix < HEAD.x1;
+    const head = isBullseye(h.ix, h.iy);
     if (!t.hit) {
       t.hit = true; t.state = "hit"; t.t = 0;
       G.hits++; G.streak++; G.bestStreak = Math.max(G.bestStreak, G.streak);
@@ -577,7 +578,7 @@ function impact(x, y, color) {
       const pts = (head ? 150 : 100) * mult;
       if (head) G.heads++;
       G.score += pts;
-      addFloat(x, y - 10, (head ? "HEADSHOT! " : "SPLAT! ") + "+" + pts, head ? "#ffd400" : "#ffffff", head ? 26 : 22);
+      addFloat(x, y - 10, (head ? "BULLSEYE! " : "SPLAT! ") + "+" + pts, head ? "#ffd400" : "#ffffff", head ? 26 : 22);
       if (mult > 1) addFloat(x, y + 18, "x" + mult + " streak", color, 16);
       G.shake = head ? 0.6 : 0.35;
       sfx(head ? "head" : "hit");
@@ -828,7 +829,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 loadGuy().then(() => { buildBackground(); buildField(); requestAnimationFrame(frame); })
-  .catch(() => { document.querySelector("#startScreen p").textContent = "Couldn't load target.png — keep it next to index.html."; });
+  .catch(() => { document.querySelector("#startScreen p").textContent = "Couldn't load face.png — keep it next to index.html."; });
 
 // test hook
 window.__pb = { G, ROWS, shoot, startGame, impact };
