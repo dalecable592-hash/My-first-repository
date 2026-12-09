@@ -1,4 +1,8 @@
-# HTML to Text
+# DAX or Die + HTML to Text
+
+The site's home page is the DAX or Die game (below). The HTML to Text tool is at `/html-to-text.html`.
+
+## HTML to Text
 
 Upload an HTML file and get its source code as plain text you can copy, paste or download.
 Every upload is saved to a history you can open from any PC, protected by a password.
@@ -12,7 +16,7 @@ Hosted on Netlify: the page is in `public/`, the API is a Netlify Function
    The settings in `netlify.toml` are picked up automatically (no build command needed).
 2. Go to **Site configuration → Environment variables** and add `APP_PASSWORD` with a strong password.
 3. Trigger a redeploy (**Deploys → Trigger deploy**) so the function sees the password.
-4. Open the site, enter the password, and start uploading.
+4. Open `/html-to-text.html`, enter the password, and start uploading.
 
 Netlify Blobs needs no setup; it is enabled automatically for the site.
 
@@ -32,12 +36,12 @@ The local server keeps files in memory only, so history is lost when it stops.
 
 ## DAX or Die (Power BI hangman game)
 
-Open `/dax-or-die.html` on the deployed site. Take a selfie (or upload a photo), then answer
+Open the site's home page. Take a selfie (or upload a photo), then answer
 60 shuffled multiple-choice Power BI questions. Every wrong answer knocks a bar out of the bar chart
 you're standing on; five wrong answers and you hang, with absurd causes of death popping up.
 
 - Scores go to a shared leaderboard (`/api/scores`, Netlify Function `netlify/functions/scores.mjs`,
   stored in the `dax-or-die-scores` Netlify Blobs store). It needs no password; the top 200 are kept.
 - Your photo stays in your browser. Only a small 72×72 thumbnail is saved with your score.
-- Questions and death messages are the `QUESTIONS` and `DEATHS` lists in `public/dax-or-die.html`.
+- Questions and death messages are the `QUESTIONS` and `DEATHS` lists in `public/index.html`.
 - Scores are worked out in the browser, so a determined player could fake one.

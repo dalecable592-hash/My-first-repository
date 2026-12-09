@@ -1,297 +1,573 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>HTML to Text</title>
-  <style>
-    :root {
-      --bg: #f6f7f9; --panel: #ffffff; --text: #1c1f24; --muted: #646b75;
-      --border: #d9dde3; --accent: #2f6fde; --accent-text: #ffffff; --drop: #eef3fd;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #15171b; --panel: #1e2126; --text: #e6e8eb; --muted: #9aa1ab;
-        --border: #343840; --accent: #5b8ff0; --accent-text: #0d1117; --drop: #1d2636;
-      }
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; background: var(--bg); color: var(--text);
-      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    }
-    main { max-width: 900px; margin: 0 auto; padding: 32px 16px; }
-    h1 { font-size: 1.6rem; margin: 0 0 4px; }
-    p.sub { color: var(--muted); margin: 0 0 24px; }
-    .drop {
-      display: block; border: 2px dashed var(--border); border-radius: 12px;
-      background: var(--panel); padding: 32px 16px; text-align: center; cursor: pointer;
-      transition: background .15s, border-color .15s;
-    }
-    .drop.over { background: var(--drop); border-color: var(--accent); }
-    .drop strong { color: var(--accent); }
-    .drop input { display: none; }
-    .bar {
-      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-      justify-content: space-between; margin: 20px 0 8px;
-    }
-    .file { color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
-    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    button {
-      font: inherit; padding: 8px 14px; border-radius: 8px; cursor: pointer;
-      border: 1px solid var(--border); background: var(--panel); color: var(--text);
-    }
-    button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-    button:disabled { opacity: .5; cursor: not-allowed; }
-    textarea {
-      width: 100%; min-height: 420px; resize: vertical; padding: 12px;
-      border: 1px solid var(--border); border-radius: 10px;
-      background: var(--panel); color: var(--text);
-      font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
-    .layout { display: grid; grid-template-columns: 1fr 260px; gap: 20px; align-items: start; }
-    @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
-    .history { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
-    .history h2 { font-size: 1rem; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; }
-    .history ul { list-style: none; margin: 0; padding: 0; max-height: 520px; overflow-y: auto; }
-    .history li { display: flex; gap: 6px; align-items: center; border-top: 1px solid var(--border); padding: 6px 0; }
-    .history li:first-child { border-top: 0; }
-    .history .open { flex: 1; min-width: 0; text-align: left; border: 0; padding: 4px; background: none; }
-    .history .open:hover { color: var(--accent); }
-    .history .open span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .history .open small { color: var(--muted); }
-    .history .del { padding: 2px 8px; font-size: .85rem; }
-    .empty { color: var(--muted); font-size: .9rem; }
-    .login { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 24px 16px; max-width: 420px; }
-    .login input[type=password] {
-      width: 100%; font: inherit; padding: 8px 10px; margin: 8px 0 12px; border-radius: 8px;
-      border: 1px solid var(--border); background: var(--bg); color: var(--text);
-    }
-    .login label.check { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: .9rem; margin-bottom: 12px; }
-    .error { color: #d4483b; font-size: .9rem; min-height: 1.4em; }
-    .linkbtn { border: 0; background: none; color: var(--muted); padding: 0; font-size: .85rem; text-decoration: underline; }
-    [hidden] { display: none !important; }
-    .status { min-height: 1.5em; color: var(--muted); font-size: .9rem; margin-top: 6px; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DAX or Die</title>
+<style>
+  :root {
+    --yellow: #F2C811; --ink: #252423; --canvas: #1b1a19; --panel: #2d2c2b; --line: #484644;
+    --text: #f3f2f1; --muted: #b3b0ad; --good: #1aab40; --bad: #d64554; --blue: #118DFF;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--canvas); color: var(--text); font: 16px/1.45 "Segoe UI", system-ui, sans-serif; min-height: 100vh; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--ink); border-bottom: 3px solid var(--yellow); }
+  .logo { display: flex; align-items: flex-end; gap: 3px; height: 28px; }
+  .logo i { width: 7px; background: var(--yellow); border-radius: 2px; }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: .5px; }
+  header small { color: var(--muted); }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+  .hidden { display: none !important; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+  button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid var(--line); background: #3b3a39; color: var(--text); padding: 10px 16px; }
+  button:hover:not(:disabled) { border-color: var(--yellow); }
+  button.primary { background: var(--yellow); color: var(--ink); border-color: var(--yellow); font-weight: 700; }
+  button:disabled { opacity: .5; cursor: default; }
+  input[type=text] { font: inherit; width: 100%; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--ink); color: var(--text); }
+  label { display: block; margin: 0 0 6px; color: var(--muted); font-size: 14px; }
+
+  /* Start screen */
+  .start { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; }
+  .start h2 { margin-top: 0; }
+  .camera { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
+  .viewfinder { width: 180px; height: 180px; border-radius: 50%; overflow: hidden; background: var(--ink); border: 3px dashed var(--line); position: relative; flex: none; }
+  .viewfinder video, .viewfinder img { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  .viewfinder img { transform: none; }
+  .viewfinder .hint { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 13px; padding: 20px; }
+  .cam-buttons { display: flex; flex-direction: column; gap: 8px; }
+  .rules { color: var(--muted); font-size: 14px; margin: 14px 0; padding-left: 18px; }
+
+  /* Game screen */
+  .game { display: grid; grid-template-columns: 340px 1fr; gap: 20px; align-items: start; }
+  .stage svg { width: 100%; height: auto; display: block; }
+  .status { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 14px; color: var(--muted); }
+  .lives { display: flex; gap: 4px; }
+  .lives span { width: 16px; height: 16px; border-radius: 3px; background: var(--good); }
+  .lives span.lost { background: var(--bad); opacity: .4; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .kpi b { display: block; font-size: 26px; color: var(--yellow); }
+  .kpi small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #12239E; color: #fff; margin-bottom: 8px; }
+  .question { font-size: 21px; font-weight: 600; margin: 0 0 16px; }
+  .timer { height: 6px; background: var(--ink); border-radius: 3px; overflow: hidden; margin-bottom: 16px; }
+  .timer div { height: 100%; background: var(--yellow); width: 100%; }
+  .answers { display: grid; gap: 10px; }
+  .answers button { text-align: left; padding: 14px 16px; display: flex; gap: 12px; align-items: baseline; }
+  .answers button b { color: var(--yellow); }
+  .answers button.right { background: var(--good); border-color: var(--good); }
+  .answers button.wrong { background: var(--bad); border-color: var(--bad); }
+  .answers button.right b, .answers button.wrong b { color: #fff; }
+
+  /* Figure animation */
+  #figure { transform-origin: 190px 40px; }
+  #figure.wobble { animation: wobble calc(1.6s - var(--w, 0) * .2s) ease-in-out infinite alternate; }
+  @keyframes wobble { from { transform: rotate(calc(var(--w, 0) * -1.3deg)); } to { transform: rotate(calc(var(--w, 0) * 1.3deg)); } }
+  #figure.dead { animation: swing 2.4s ease-in-out infinite alternate; }
+  @keyframes swing { from { transform: translateY(26px) rotate(-6deg); } to { transform: translateY(26px) rotate(6deg); } }
+  .bar { transition: transform .6s cubic-bezier(.5,-0.4,.9,.6), opacity .6s; transform-box: fill-box; transform-origin: center; }
+  .bar.gone { transform: translateY(80px) rotate(50deg); opacity: 0; }
+  .shake { animation: shake .4s; }
+  @keyframes shake { 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+
+  /* Toasts and death */
+  #toasts { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  .toast { position: absolute; width: min(340px, calc(100vw - 32px)); background: #fff; color: var(--ink); border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,.6); overflow: hidden; animation: pop .35s cubic-bezier(.2,1.6,.5,1); pointer-events: auto; }
+  .toast header { background: var(--bad); color: #fff; border: 0; padding: 8px 12px; font-size: 13px; font-weight: 700; justify-content: space-between; }
+  .toast p { margin: 0; padding: 12px 14px 14px; font-weight: 600; }
+  .toast.small { background: var(--ink); color: var(--text); border: 1px solid var(--bad); }
+  .toast.small p { padding: 10px 12px; font-size: 14px; }
+  @keyframes pop { from { transform: scale(.3) rotate(-8deg); opacity: 0; } }
+  .result { display: grid; grid-template-columns: 340px 1fr; gap: 20px; align-items: start; }
+  .cause { font-size: 20px; font-weight: 700; color: var(--yellow); margin: 6px 0 14px; }
+  .final { font-size: 48px; font-weight: 800; color: var(--yellow); line-height: 1; }
+
+  /* Leaderboard */
+  .board h2 { margin: 0 0 12px; font-size: 18px; }
+  .board ol { list-style: none; margin: 0; padding: 0; }
+  .board li { display: grid; grid-template-columns: 28px 40px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .board li.me { background: rgba(242,200,17,.12); }
+  .board .rank { color: var(--muted); text-align: right; font-weight: 700; }
+  .board img, .board .noface { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--ink); display: grid; place-items: center; }
+  .board .who { min-width: 0; }
+  .board .who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .board .who small { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .board .pts { font-weight: 800; color: var(--yellow); }
+  .board .empty { color: var(--muted); }
+
+  @media (max-width: 800px) {
+    .start, .game, .result { grid-template-columns: 1fr; }
+    .stage { max-width: 300px; margin: 0 auto; width: 100%; }
+    .question { font-size: 18px; }
+  }
+</style>
 </head>
 <body>
+<header>
+  <div class="logo" aria-hidden="true"><i style="height:40%"></i><i style="height:70%"></i><i style="height:100%"></i></div>
+  <div><h1>DAX or Die</h1><small>Five wrong answers and your refresh fails. Permanently.</small></div>
+</header>
+
 <main>
-  <h1>HTML to Text</h1>
-  <p class="sub">Upload an HTML file to see its source code as plain text you can copy and paste. Every upload is saved to your history, available from any PC.</p>
-
-  <form class="login" id="loginForm" hidden>
-    <strong>Enter your password</strong>
-    <input type="password" id="pwInput" autocomplete="current-password" required>
-    <label class="check"><input type="checkbox" id="rememberPw" checked> Remember on this PC</label>
-    <button class="primary" type="submit">Unlock</button>
-    <div class="error" id="loginError" aria-live="polite"></div>
-  </form>
-
-  <div id="app" hidden>
-  <div class="layout">
-  <section>
-
-  <label class="drop" id="drop">
-    <input type="file" id="fileInput" accept=".html,.htm,text/html">
-    <div><strong>Choose a file</strong> or drag it here</div>
-    <div class="file">.html or .htm</div>
-  </label>
-
-  <div class="bar">
-    <span class="file" id="fileName">No file loaded</span>
-    <div class="actions">
-      <button class="primary" id="copyBtn" disabled>Copy</button>
-      <button id="downloadBtn" disabled>Download .txt</button>
-      <button id="clearBtn" disabled>Clear</button>
+  <!-- START -->
+  <section id="startScreen" class="start">
+    <div class="card">
+      <h2>Step up to the gallows</h2>
+      <label for="name">Your name (for the leaderboard)</label>
+      <input id="name" type="text" maxlength="24" placeholder="e.g. Measure Mike" autocomplete="off">
+      <div class="camera">
+        <div class="viewfinder">
+          <video id="video" playsinline muted class="hidden"></video>
+          <img id="preview" alt="Your face" class="hidden">
+          <div id="camHint" class="hint">Take a selfie so you can watch yourself die</div>
+        </div>
+        <div class="cam-buttons">
+          <button id="camOn">📷 Turn on camera</button>
+          <button id="snap" class="primary hidden">Take photo</button>
+          <button id="retake" class="hidden">Retake</button>
+          <button id="upload">Upload a photo instead</button>
+          <input id="file" type="file" accept="image/*" capture="user" class="hidden">
+        </div>
+      </div>
+      <ul class="rules">
+        <li>60 Power BI questions, shuffled. 20 seconds each.</li>
+        <li>100 points per right answer, plus a speed bonus and a streak bonus.</li>
+        <li>Every wrong answer knocks a bar out of the chart you're standing on. Lose all 5 and you hang.</li>
+      </ul>
+      <button id="startBtn" class="primary" style="width:100%">Start the refresh ▶</button>
+      <p id="startMsg" style="color:var(--bad);font-size:14px;margin:8px 0 0"></p>
     </div>
-  </div>
-
-  <textarea id="output" placeholder="The file's code will appear here…" spellcheck="false"></textarea>
-  <div class="status" id="status" aria-live="polite"></div>
+    <div class="card board"><h2>🏆 Leaderboard</h2><ol class="boardList"><li class="empty">Loading…</li></ol></div>
   </section>
 
-  <aside class="history">
-    <h2>History <button class="linkbtn" id="refreshBtn" type="button">Refresh</button></h2>
-    <ul id="historyList"></ul>
-    <p class="empty" id="historyEmpty">No saved files yet.</p>
-    <button class="linkbtn" id="logoutBtn" type="button">Log out on this PC</button>
-  </aside>
-  </div>
-  </div>
+  <!-- GAME -->
+  <section id="gameScreen" class="game hidden">
+    <div class="card stage" id="stageCard"></div>
+    <div class="card">
+      <div class="kpis">
+        <div class="kpi"><small>Score</small><b id="score">0</b></div>
+        <div class="kpi"><small>Streak</small><b id="streak">0</b></div>
+        <div class="kpi"><small>Question</small><b id="qnum">1/60</b></div>
+      </div>
+      <span class="tag" id="cat"></span>
+      <p class="question" id="question"></p>
+      <div class="timer"><div id="timerBar"></div></div>
+      <div class="answers" id="answers"></div>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section id="resultScreen" class="result hidden">
+    <div class="card stage" id="resultStage"></div>
+    <div>
+      <div class="card" style="margin-bottom:20px">
+        <div id="resultTitle" style="color:var(--muted);text-transform:uppercase;font-size:13px;letter-spacing:1px">Official cause of death</div>
+        <div class="cause" id="cause"></div>
+        <div class="final" id="finalScore">0</div>
+        <div style="color:var(--muted);margin:6px 0 16px" id="finalSub"></div>
+        <button id="again" class="primary">Respawn and try again</button>
+        <span id="submitMsg" style="margin-left:10px;color:var(--muted);font-size:14px"></span>
+      </div>
+      <div class="card board"><h2>🏆 Leaderboard</h2><ol class="boardList"></ol></div>
+    </div>
+  </section>
 </main>
 
+<div id="toasts"></div>
+
 <script>
-  const $ = id => document.getElementById(id);
-  const drop = $('drop'), fileInput = $('fileInput'), output = $('output');
-  const fileName = $('fileName'), status = $('status');
-  const copyBtn = $('copyBtn'), downloadBtn = $('downloadBtn'), clearBtn = $('clearBtn');
-  const loginForm = $('loginForm'), pwInput = $('pwInput'), rememberPw = $('rememberPw'), loginError = $('loginError');
-  const app = $('app'), historyList = $('historyList'), historyEmpty = $('historyEmpty');
-  const PW_KEY = 'html2text-password';
-  let currentName = 'output';
-  let password = null;
+// ---------- Questions: [question, [answers], index of correct answer, category] ----------
+const QUESTIONS = [
+  // DAX
+  ["Which DAX function changes the filter context an expression is evaluated in?", ["SUMX", "CALCULATE", "RELATED", "VALUES"], 1, "DAX"],
+  ["What does RELATED() do?", ["Returns a value from the 'one' side of a relationship", "Creates a new relationship", "Returns all rows of a related table", "Checks if two tables are related"], 0, "DAX"],
+  ["What does RELATEDTABLE() return?", ["A single related value", "The table of rows on the 'many' side related to the current row", "A list of all relationships in the model", "A copy of the whole model"], 1, "DAX"],
+  ["What's the main difference between SUM and SUMX?", ["SUMX is faster in every case", "SUMX iterates a table and evaluates an expression for each row", "SUM ignores filters", "SUMX only works on text"], 1, "DAX"],
+  ["Why use DIVIDE() instead of the / operator?", ["It's the only way to divide decimals", "It handles division by zero by returning BLANK or an alternate result", "It rounds automatically", "It ignores filter context"], 1, "DAX"],
+  ["Inside CALCULATE, what does ALL(Sales) do?", ["Adds a filter on Sales", "Removes filters from the Sales table", "Counts all rows in Sales", "Deletes the Sales table"], 1, "DAX"],
+  ["Which function counts unique values in a column?", ["COUNT", "COUNTA", "DISTINCTCOUNT", "COUNTROWS"], 2, "DAX"],
+  ["When is a calculated column evaluated?", ["Every time a visual is clicked", "At data refresh, and stored per row in the model", "Only when exported to Excel", "Never, it's just a label"], 1, "DAX"],
+  ["What is 'context transition'?", ["Switching between report pages", "CALCULATE turning the current row context into a filter context", "Changing a column's data type", "Moving a measure to another table"], 1, "DAX"],
+  ["Why use VAR in a DAX measure?", ["To store an intermediate result that's evaluated once and reused", "To declare a global variable for the whole report", "To make the measure run in DirectQuery", "VAR is only for comments"], 0, "DAX"],
+  ["What does SAMEPERIODLASTYEAR() return?", ["Total sales for last year", "The dates in the current context shifted back one year", "The first date of last year", "A year-over-year percentage"], 1, "DAX"],
+  ["What does SELECTEDVALUE(Product[Colour], \"Many\") return when 3 colours are selected?", ["The first colour", "BLANK, always", "\"Many\"", "An error"], 2, "DAX"],
+  ["What does FILTER() return?", ["A single value", "A table", "TRUE or FALSE", "A relationship"], 1, "DAX"],
+  ["Which of these is NOT an iterator function?", ["SUMX", "AVERAGEX", "FILTER", "SUM"], 3, "DAX"],
+  ["What does COUNTROWS() count?", ["Non-blank values in a column", "Rows in a table", "Distinct values", "Columns in a table"], 1, "DAX"],
+  ["What does USERELATIONSHIP() do inside CALCULATE?", ["Deletes a relationship", "Activates an inactive relationship for that calculation", "Makes a relationship bidirectional forever", "Creates a relationship between any two tables"], 1, "DAX"],
+  ["What does wrapping a filter in KEEPFILTERS() do?", ["Keeps existing filters and intersects the new filter with them", "Removes all filters", "Saves filters to a bookmark", "Prevents the measure from being filtered at all"], 0, "DAX"],
+  ["Which function is the modern, clearer way to clear filters inside CALCULATE?", ["REMOVEFILTERS", "CLEARALL", "RESETFILTERS", "NOFILTER"], 0, "DAX"],
+  ["What does ISFILTERED(Product[Category]) check?", ["Whether the column has any blanks", "Whether that column is being filtered directly", "Whether the table is hidden", "Whether the column is a key"], 1, "DAX"],
+  ["What was EARLIER() mostly used for?", ["Getting yesterday's date", "Referring to an outer row context in nested iterations", "Loading older data", "Sorting dates ascending"], 1, "DAX"],
+  ["SWITCH(TRUE(), ...) is commonly used to…", ["Toggle a slicer on and off", "Replace long chains of nested IFs", "Turn on query folding", "Convert text to boolean"], 1, "DAX"],
+  ["Best practice for referencing a measure vs a column in DAX?", ["Measures as [Measure], columns as Table[Column]", "Both as Table[Name]", "Both as [Name]", "Measures in quotes, columns in brackets"], 0, "DAX"],
+  ["TOTALYTD() works best when your model has…", ["A proper date table marked as a date table", "No relationships at all", "Only DirectQuery tables", "A calculated column for every year"], 0, "DAX"],
 
-  // ---- storage helpers (browser storage can be blocked; never let that break the page)
-  const store = {
-    get(k) { try { return localStorage.getItem(k) || sessionStorage.getItem(k); } catch { return null; } },
-    set(k, v, remember) { try { (remember ? localStorage : sessionStorage).setItem(k, v); } catch {} },
-    clear(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch {} },
-  };
+  // Modelling
+  ["What does a star schema look like?", ["One giant flat table", "Fact tables surrounded by dimension tables", "Every table related to every other table", "Dimension tables only"], 1, "Modelling"],
+  ["Which cross-filter direction is generally recommended by default?", ["Both", "Single", "None", "Random"], 1, "Modelling"],
+  ["Which relationship cardinality is the most common in a good model?", ["Many-to-many", "One-to-many", "One-to-one", "Zero-to-many"], 1, "Modelling"],
+  ["How is an inactive relationship shown in model view?", ["A dashed line", "A red line", "A thick double line", "It isn't shown"], 0, "Modelling"],
+  ["Which of these usually shrinks a model the most?", ["Adding more calculated columns", "Removing columns you don't use", "Turning on bidirectional filters", "Adding more report pages"], 1, "Modelling"],
+  ["Which column compresses worst in VertiPaq?", ["A Yes/No flag", "A country column", "A unique GUID per row", "A month number"], 2, "Modelling"],
+  ["Which storage mode leaves data at the source and queries it live?", ["Import", "DirectQuery", "Dual", "Cached"], 1, "Modelling"],
+  ["What is a composite model?", ["A model with only one table", "A model mixing storage modes like Import and DirectQuery", "A model built in Excel", "A model with no measures"], 1, "Modelling"],
+  ["What's the name of the engine that stores imported data in memory?", ["VertiPaq", "Mashup", "Kusto", "Hadoop"], 0, "Modelling"],
+  ["A Date table used for both Order Date and Ship Date is called a…", ["Role-playing dimension", "Junk dimension", "Degenerate dimension", "Bridge table"], 0, "Modelling"],
+  ["How is a snowflake schema different from a star schema?", ["Dimensions are normalised into several linked tables", "It has no fact tables", "It only works in winter", "It can't have relationships"], 0, "Modelling"],
 
-  // ---- API
-  async function api(path, options = {}) {
-    const res = await fetch('/api/files' + path, {
-      ...options,
-      headers: { 'content-type': 'application/json', 'x-app-password': password, ...(options.headers || {}) },
+  // Power Query
+  ["What language does Power Query use behind the scenes?", ["DAX", "M", "Python", "VBA"], 1, "Power Query"],
+  ["What is query folding?", ["Collapsing the queries pane", "Power Query turning steps into a query the source runs itself", "Merging two queries into one", "Hiding a query from the report"], 1, "Power Query"],
+  ["What does 'Unpivot columns' do?", ["Turns columns into attribute/value rows", "Turns rows into columns", "Sorts columns alphabetically", "Deletes selected columns"], 0, "Power Query"],
+  ["'Merge queries' is most like which SQL operation?", ["UNION", "JOIN", "GROUP BY", "DELETE"], 1, "Power Query"],
+  ["'Append queries' is most like which SQL operation?", ["JOIN", "UNION", "WHERE", "ORDER BY"], 1, "Power Query"],
+  ["What are Power Query parameters good for?", ["Changing values like a server name without editing every step", "Making visuals load faster", "Writing DAX", "Setting row-level security"], 0, "Power Query"],
+  ["Where do you see every transformation applied to a query?", ["Applied Steps in Query Settings", "The Visualizations pane", "The Format pane", "The Performance Analyzer"], 0, "Power Query"],
+  ["What happens if you untick 'Enable load' on a query?", ["The query is deleted", "It isn't loaded into the model but other queries can still use it", "It loads twice", "It becomes DirectQuery"], 1, "Power Query"],
+  ["What's the difference between 'Reference' and 'Duplicate' on a query?", ["None", "Reference starts from the original query's output; Duplicate copies all its steps", "Duplicate is read-only", "Reference copies the data to Excel"], 1, "Power Query"],
+
+  // Report & visuals
+  ["Which visual is usually best for a trend over time?", ["Pie chart", "Line chart", "Card", "Map"], 1, "Visuals"],
+  ["What does drillthrough let users do?", ["Jump to a detail page filtered to the item they picked", "Zoom into a map", "Export data to CSV", "Edit the data source"], 0, "Visuals"],
+  ["What can a bookmark capture?", ["The current state of a page, like filters and visibility", "A copy of the dataset", "A DAX measure", "The gateway connection"], 0, "Visuals"],
+  ["What does 'Edit interactions' control?", ["How visuals cross-filter or highlight each other", "Who can edit the report", "The report theme", "Refresh schedules"], 0, "Visuals"],
+  ["What is a report page tooltip?", ["A custom report page shown when hovering over a visual", "A help article from Microsoft", "A comment on a dashboard", "A DAX error message"], 0, "Visuals"],
+  ["Which visual shows a running total being built up and down step by step?", ["Waterfall chart", "Scatter chart", "Treemap", "Gauge"], 0, "Visuals"],
+  ["What's the decomposition tree visual for?", ["Breaking a measure down across dimensions in any order", "Showing the model's relationships", "Drawing org charts only", "Listing DAX dependencies"], 0, "Visuals"],
+  ["What does a slicer do?", ["Filters other visuals on the page interactively", "Splits a table into two tables", "Cuts the dataset size in half", "Exports a page to PDF"], 0, "Visuals"],
+
+  // Service
+  ["What does row-level security (RLS) restrict?", ["Which rows of data each user can see", "Which report pages load", "How often data refreshes", "Who can install Power BI Desktop"], 0, "Service"],
+  ["When do you need an on-premises data gateway?", ["To refresh data from sources inside your company network", "To publish any report", "To use DAX", "To share with external users only"], 0, "Service"],
+  ["How many scheduled refreshes per day does a Pro workspace allow?", ["1", "8", "48", "Unlimited"], 1, "Service"],
+  ["How many scheduled refreshes per day does Premium capacity allow through the schedule UI?", ["8", "24", "48", "1,000"], 2, "Service"],
+  ["How is a dashboard different from a report?", ["A dashboard is a single page of tiles pinned from reports", "A dashboard can have many pages", "A dashboard is only built in Desktop", "There is no difference"], 0, "Service"],
+  ["What is a Power BI app?", ["Packaged content from a workspace published to a wider audience", "The mobile phone version only", "A custom visual", "A DAX template"], 0, "Service"],
+  ["What file extension does Power BI Desktop save reports as?", [".pbix", ".pbi", ".xlsx", ".pbt"], 0, "Service"],
+  ["Which workspace role can view content but not edit it?", ["Admin", "Member", "Contributor", "Viewer"], 3, "Service"],
+  ["Incremental refresh needs which two Power Query parameters?", ["StartDate and EndDate", "RangeStart and RangeEnd", "FromDate and ToDate", "Min and Max"], 1, "Service"],
+];
+
+// ---------- Absurd deaths ----------
+const DEATHS = [
+  "Your erection lasted longer than an unoptimised refresh. Doctors were consulted. Too late.",
+  "Your anus exploded during the 3am scheduled refresh. The gateway logged it as 'Success'.",
+  "Your bowels went bidirectional. Both directions. At the same time.",
+  "You sharted so hard the on-premises gateway went offline for the whole company.",
+  "Crushed to death under 47 nested IF statements.",
+  "Your DAX measure returned BLANK(). So did your pulse.",
+  "You tried to eat a 38-slice pie chart in one sitting. All of it.",
+  "Your testicles exceeded the 1 GB Pro model size limit and were rejected on publish.",
+  "Died of a circular dependency in your colon.",
+  "Your nipples were set to auto-refresh every second and achieved low Earth orbit.",
+  "You entered a many-to-many relationship. Your genitals filed for divorce. Then you died.",
+  "You merged queries with your own butt cheeks. Power Query couldn't fold it. Neither could you.",
+  "You farted in a shared Fabric capacity, throttled the whole tenant and were dealt with by colleagues.",
+  "Your brain was replaced with a 3D pie chart. Nobody noticed for six years.",
+  "Row-level security denied you access to your own heart.",
+  "You SUMX'd your own bladder. Every row. Iteratively. It burst on row 4,000,001.",
+  "Your sphincter was switched to Import mode and refused all further queries.",
+  "Your gaming chair achieved sentience and filtered you out of context.",
+  "You told the CFO the numbers were 'roughly right'. The CFO had a CALCULATE knife.",
+  "Your bum crack was removed by a designer who said it was 'gridline clutter'.",
+];
+
+// ---------- Settings ----------
+const LIVES = 5, SECONDS = 20, BAR_COLOURS = ["#118DFF", "#12239E", "#E66C37", "#6B007B", "#E044A7"];
+const $ = id => document.getElementById(id);
+
+let face = null;       // data URL of the player's face (display size)
+let thumb = null;      // small data URL for the leaderboard
+let stream = null;
+let state = null;
+let timerId = null;
+
+// ---------- Camera ----------
+function setFace(canvasSource) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  c.getContext('2d').drawImage(canvasSource, 0, 0);
+  face = c.toDataURL('image/jpeg', 0.85);
+  const t = document.createElement('canvas');
+  t.width = t.height = 72;
+  t.getContext('2d').drawImage(c, 0, 0, 72, 72);
+  thumb = t.toDataURL('image/jpeg', 0.75);
+  $('preview').src = face;
+  $('preview').classList.remove('hidden');
+  $('video').classList.add('hidden');
+  $('camHint').classList.add('hidden');
+  $('snap').classList.add('hidden');
+  $('retake').classList.remove('hidden');
+  stopCamera();
+}
+
+function squareCrop(src, w, h, mirror) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const s = Math.min(w, h);
+  if (mirror) { g.translate(256, 0); g.scale(-1, 1); }
+  g.drawImage(src, (w - s) / 2, (h - s) / 2, s, s, 0, 0, 256, 256);
+  return c;
+}
+
+async function startCamera() {
+  $('startMsg').textContent = '';
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 640 }, audio: false });
+    const v = $('video');
+    v.srcObject = stream;
+    await v.play();
+    v.classList.remove('hidden');
+    $('preview').classList.add('hidden');
+    $('camHint').classList.add('hidden');
+    $('snap').classList.remove('hidden');
+    $('retake').classList.add('hidden');
+  } catch {
+    $('startMsg').textContent = "Couldn't open the camera. Use 'Upload a photo instead', or just start and die faceless.";
+  }
+}
+function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
+
+$('camOn').onclick = startCamera;
+$('retake').onclick = startCamera;
+$('snap').onclick = () => { const v = $('video'); setFace(squareCrop(v, v.videoWidth, v.videoHeight, true)); };
+$('upload').onclick = () => $('file').click();
+$('file').onchange = () => {
+  const f = $('file').files[0];
+  if (!f) return;
+  const img = new Image();
+  img.onload = () => { setFace(squareCrop(img, img.naturalWidth, img.naturalHeight, false)); URL.revokeObjectURL(img.src); };
+  img.src = URL.createObjectURL(f);
+};
+
+function defaultFace() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#F2C811'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#252423';
+  g.beginPath(); g.arc(90, 105, 16, 0, 7); g.arc(166, 105, 16, 0, 7); g.fill();
+  g.lineWidth = 10; g.beginPath(); g.arc(128, 150, 50, 0.2, Math.PI - 0.2); g.stroke();
+  return c;
+}
+
+// ---------- The gallows (an SVG with your face on it) ----------
+function stageSVG(id) {
+  const bars = BAR_COLOURS.map((col, i) =>
+    `<rect class="bar" data-i="${i}" x="${148 + i * 18}" y="${282 - [6, 16, 0, 10, 4][i]}" width="15" height="${48 + [6, 16, 0, 10, 4][i]}" fill="${col}" rx="2"/>`).join('');
+  return `
+  <svg viewBox="0 0 300 350" role="img" aria-label="You, standing on a bar chart, with a noose around your neck">
+    <defs><clipPath id="${id}-clip"><circle cx="190" cy="108" r="34"/></clipPath></defs>
+    <line x1="20" y1="330" x2="290" y2="330" stroke="#605e5c" stroke-width="6" stroke-linecap="round"/>
+    <line x1="60" y1="330" x2="60" y2="20" stroke="#8a8886" stroke-width="10" stroke-linecap="round"/>
+    <line x1="55" y1="24" x2="196" y2="24" stroke="#8a8886" stroke-width="10" stroke-linecap="round"/>
+    <line x1="60" y1="70" x2="104" y2="24" stroke="#8a8886" stroke-width="6"/>
+    <g class="bars">${bars}</g>
+    <g id="figure">
+      <line x1="190" y1="24" x2="190" y2="146" stroke="#c8a165" stroke-width="4"/>
+      <ellipse cx="190" cy="148" rx="15" ry="6" fill="none" stroke="#c8a165" stroke-width="4"/>
+      <g stroke="#f3f2f1" stroke-width="6" stroke-linecap="round" fill="none">
+        <line x1="190" y1="150" x2="190" y2="222"/>
+        <path class="arms" d="M190 165 L160 205 M190 165 L220 205"/>
+        <path d="M190 222 L170 280 M190 222 L210 280"/>
+      </g>
+      <image href="${face}" x="156" y="74" width="68" height="68" clip-path="url(#${id}-clip)" preserveAspectRatio="xMidYMid slice"/>
+      <circle class="tint" cx="190" cy="108" r="34" fill="#d64554" opacity="0"/>
+      <circle cx="190" cy="108" r="34" fill="none" stroke="#F2C811" stroke-width="3"/>
+      <g class="xeyes" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity="0">
+        <path d="M168 92 l14 14 m0 -14 l-14 14 M198 92 l14 14 m0 -14 l-14 14"/>
+        <path d="M184 126 q6 14 12 0" fill="#ff6b81" stroke="#ff6b81" stroke-width="3"/>
+      </g>
+    </g>
+  </svg>
+  <div class="status"><span class="refresh">Refresh status: healthy</span><span class="lives"></span></div>`;
+}
+
+function drawStage(el, lost, dead) {
+  el.querySelectorAll('.bar').forEach(b => b.classList.toggle('gone', Number(b.dataset.i) < lost));
+  el.querySelector('.tint').setAttribute('opacity', Math.min(lost * 0.11, 0.55));
+  el.querySelector('.xeyes').setAttribute('opacity', dead ? 1 : 0);
+  const fig = el.querySelector('#figure');
+  fig.classList.toggle('wobble', !dead && lost > 0);
+  fig.classList.toggle('dead', dead);
+  fig.style.setProperty('--w', lost);
+  const msgs = ['Refresh status: healthy', 'Refresh status: slightly concerning', 'Refresh status: the CFO is asking questions',
+    'Refresh status: on fire', 'Refresh status: one bar from death', 'Refresh failed. You are the error.'];
+  el.querySelector('.refresh').textContent = msgs[Math.min(lost, 5)];
+  el.querySelector('.lives').innerHTML = Array.from({ length: LIVES }, (_, i) => `<span class="${i < LIVES - lost ? '' : 'lost'}"></span>`).join('');
+}
+
+// ---------- Game ----------
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+$('startBtn').onclick = () => {
+  const name = $('name').value.trim();
+  if (!name) { $('startMsg').textContent = 'Give the coroner a name first.'; $('name').focus(); return; }
+  stopCamera();
+  if (!face) { setFace(defaultFace()); thumb = null; }
+  state = { name, order: shuffle(QUESTIONS), i: 0, score: 0, streak: 0, best: 0, correct: 0, lost: 0, locked: false };
+  $('stageCard').innerHTML = stageSVG('g');
+  drawStage($('stageCard'), 0, false);
+  show('gameScreen');
+  nextQuestion();
+};
+
+function show(id) {
+  ['startScreen', 'gameScreen', 'resultScreen'].forEach(s => $(s).classList.toggle('hidden', s !== id));
+  window.scrollTo(0, 0);
+}
+
+function nextQuestion() {
+  if (state.i >= state.order.length) return endGame(false);
+  const [q, answers, right, cat] = state.order[state.i];
+  const opts = shuffle(answers.map((text, k) => ({ text, ok: k === right })));
+  $('qnum').textContent = `${state.i + 1}/${state.order.length}`;
+  $('cat').textContent = cat;
+  $('question').textContent = q;
+  const box = $('answers');
+  box.innerHTML = '';
+  opts.forEach((o, k) => {
+    const b = document.createElement('button');
+    b.innerHTML = `<b>${'ABCD'[k]}</b><span></span>`;
+    b.querySelector('span').textContent = o.text;
+    b.dataset.ok = o.ok ? '1' : '';
+    b.onclick = () => answer(b);
+    box.appendChild(b);
+  });
+  state.locked = false;
+  state.started = performance.now();
+  clearInterval(timerId);
+  timerId = setInterval(tick, 100);
+  tick();
+}
+
+function tick() {
+  const left = Math.max(0, SECONDS - (performance.now() - state.started) / 1000);
+  $('timerBar').style.width = `${(left / SECONDS) * 100}%`;
+  $('timerBar').style.background = left < 5 ? 'var(--bad)' : 'var(--yellow)';
+  if (left <= 0) answer(null);
+}
+
+function answer(btn) {
+  if (state.locked) return;
+  state.locked = true;
+  clearInterval(timerId);
+  const secsLeft = Math.max(0, SECONDS - (performance.now() - state.started) / 1000);
+  const buttons = [...$('answers').children];
+  buttons.forEach(b => { b.disabled = true; if (b.dataset.ok) b.classList.add('right'); });
+  const ok = btn && btn.dataset.ok;
+
+  if (ok) {
+    state.streak++; state.correct++;
+    state.best = Math.max(state.best, state.streak);
+    const gained = 100 + Math.round(secsLeft * 5) + Math.min(state.streak - 1, 10) * 10;
+    state.score += gained;
+    smallToast(`✅ +${gained} points${state.streak > 2 ? ` · ${state.streak} in a row` : ''}`, true);
+  } else {
+    if (btn) btn.classList.add('wrong');
+    state.streak = 0; state.lost++;
+    $('stageCard').classList.remove('shake'); void $('stageCard').offsetWidth; $('stageCard').classList.add('shake');
+    smallToast(btn ? '❌ Wrong. A bar has left the chart.' : '⏱️ Timed out, like a gateway on a Friday.', false);
+  }
+  $('score').textContent = state.score;
+  $('streak').textContent = state.streak;
+  drawStage($('stageCard'), state.lost, state.lost >= LIVES);
+  state.i++;
+  setTimeout(() => (state.lost >= LIVES ? endGame(true) : nextQuestion()), state.lost >= LIVES ? 1600 : 1300);
+}
+
+// ---------- Toasts ----------
+function smallToast(text, good) {
+  const t = document.createElement('div');
+  t.className = 'toast small';
+  t.style.cssText = `right:16px;bottom:16px;border-color:${good ? 'var(--good)' : 'var(--bad)'}`;
+  t.innerHTML = '<p></p>';
+  t.querySelector('p').textContent = text;
+  $('toasts').appendChild(t);
+  setTimeout(() => t.remove(), 1500);
+}
+
+function deathToast(text, delay) {
+  setTimeout(() => {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    const w = Math.min(340, innerWidth - 32);
+    t.style.left = `${16 + Math.random() * Math.max(0, innerWidth - w - 32)}px`;
+    t.style.top = `${70 + Math.random() * Math.max(0, innerHeight - 260)}px`;
+    t.innerHTML = `<header><span>⚠️ Couldn't load the data for this human</span><span style="cursor:pointer">✕</span></header><p></p>`;
+    t.querySelector('p').textContent = text;
+    t.querySelector('header span:last-child').onclick = () => t.remove();
+    $('toasts').appendChild(t);
+    setTimeout(() => t.remove(), 6500 - delay / 3);
+  }, delay);
+}
+
+// ---------- End of game ----------
+function endGame(died) {
+  clearInterval(timerId);
+  const deaths = shuffle(DEATHS);
+  const cause = died ? deaths[0] : 'Survived all 60 questions. HR is investigating.';
+  if (died) deaths.slice(0, 5).forEach((d, k) => deathToast(d, k * 700));
+  else state.score += (LIVES - state.lost) * 500;
+
+  $('resultStage').innerHTML = stageSVG('r');
+  drawStage($('resultStage'), state.lost, died);
+  $('resultTitle').textContent = died ? 'Official cause of death' : 'You survived?!';
+  $('cause').textContent = cause;
+  $('finalScore').textContent = state.score.toLocaleString();
+  $('finalSub').textContent = `${state.correct} right out of ${state.i} · best streak ${state.best}${died ? '' : ` · +${(LIVES - state.lost) * 500} survival bonus`}`;
+  show('resultScreen');
+  submitScore(cause);
+}
+
+async function submitScore(cause) {
+  $('submitMsg').textContent = 'Saving to the leaderboard…';
+  try {
+    const r = await fetch('/api/scores', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: state.name, score: state.score, correct: state.correct, death: cause, avatar: thumb || undefined }),
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const err = new Error(data.error || `Request failed (${res.status})`);
-      err.status = res.status;
-      throw err;
-    }
-    return data;
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    $('submitMsg').textContent = `You placed #${data.rank}.`;
+    loadBoard(data.id);
+  } catch {
+    $('submitMsg').textContent = "Couldn't save your score (is the API running?).";
+    loadBoard();
   }
+}
 
-  // ---- login
-  function showLogin(message = '') {
-    app.hidden = true; loginForm.hidden = false;
-    loginError.textContent = message; pwInput.value = ''; pwInput.focus();
-  }
+$('again').onclick = () => { $('toasts').innerHTML = ''; show('startScreen'); loadBoard(); };
 
-  async function unlock(pw, remember) {
-    password = pw;
-    try {
-      await refreshHistory();
-      store.set(PW_KEY, pw, remember);
-      loginForm.hidden = true; app.hidden = false;
-    } catch (e) {
-      password = null; store.clear(PW_KEY);
-      showLogin(e.status === 401 ? 'Wrong password.' : e.message);
-    }
-  }
-
-  loginForm.addEventListener('submit', e => {
-    e.preventDefault();
-    unlock(pwInput.value, rememberPw.checked);
-  });
-
-  $('logoutBtn').addEventListener('click', () => {
-    store.clear(PW_KEY); password = null; clearOutput(); historyList.innerHTML = ''; showLogin();
-  });
-
-  // ---- history
-  const fmtSize = n => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
-  const fmtDate = iso => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-
-  async function refreshHistory() {
-    const { files } = await api('');
-    historyList.innerHTML = '';
-    historyEmpty.hidden = files.length > 0;
-    for (const f of files) {
+// ---------- Leaderboard ----------
+async function loadBoard(myId) {
+  const lists = document.querySelectorAll('.boardList');
+  let scores = null;
+  try {
+    const r = await fetch('/api/scores');
+    if (r.ok) scores = (await r.json()).scores;
+  } catch {}
+  lists.forEach(ol => {
+    ol.innerHTML = '';
+    if (!scores) { ol.innerHTML = '<li class="empty">Leaderboard unavailable right now.</li>'; return; }
+    if (!scores.length) { ol.innerHTML = '<li class="empty">Nobody has died yet. Be the first.</li>'; return; }
+    scores.forEach((s, k) => {
       const li = document.createElement('li');
-      const open = document.createElement('button');
-      open.className = 'open'; open.type = 'button';
-      const title = document.createElement('span'); title.textContent = f.name;
-      const meta = document.createElement('small'); meta.textContent = `${fmtDate(f.savedAt)} · ${fmtSize(f.size)}`;
-      open.append(title, meta);
-      open.addEventListener('click', () => openSaved(f.id));
-      const del = document.createElement('button');
-      del.className = 'del'; del.type = 'button'; del.textContent = '✕';
-      del.title = 'Delete'; del.setAttribute('aria-label', `Delete ${f.name}`);
-      del.addEventListener('click', () => removeSaved(f));
-      li.append(open, del);
-      historyList.append(li);
-    }
-  }
-
-  async function openSaved(id) {
-    status.textContent = 'Loading…';
-    try {
-      const f = await api('/' + encodeURIComponent(id));
-      show(f.name, f.content);
-      status.textContent = `Opened from history (saved ${fmtDate(f.savedAt)}).`;
-    } catch (e) { handleError(e); }
-  }
-
-  async function removeSaved(f) {
-    if (!confirm(`Delete "${f.name}" from history?`)) return;
-    try { await api('/' + encodeURIComponent(f.id), { method: 'DELETE' }); await refreshHistory(); }
-    catch (e) { handleError(e); }
-  }
-
-  function handleError(e) {
-    if (e.status === 401) { store.clear(PW_KEY); showLogin('Password no longer valid.'); }
-    else status.textContent = e.message;
-  }
-
-  // ---- converter
-  function setButtons() {
-    const has = output.value.length > 0;
-    copyBtn.disabled = downloadBtn.disabled = clearBtn.disabled = !has;
-  }
-
-  function show(name, text) {
-    output.value = text;
-    currentName = name.replace(/\.[^.]+$/, '') || 'output';
-    fileName.textContent = `${name} · ${text.split('\n').length} lines`;
-    setButtons();
-  }
-
-  function loadFile(file) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      show(file.name, reader.result);
-      status.textContent = 'Saving to history…';
-      try {
-        await api('', { method: 'POST', body: JSON.stringify({ name: file.name, content: reader.result }) });
-        await refreshHistory();
-        status.textContent = 'Saved to history.';
-      } catch (e) { handleError(e); }
-    };
-    reader.onerror = () => { status.textContent = 'Could not read that file.'; };
-    reader.readAsText(file);
-  }
-
-  fileInput.addEventListener('change', () => { loadFile(fileInput.files[0]); fileInput.value = ''; });
-
-  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => {
-    e.preventDefault(); drop.classList.add('over');
-  }));
-  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => {
-    e.preventDefault(); drop.classList.remove('over');
-  }));
-  drop.addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
-
-  copyBtn.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(output.value); }
-    catch { output.select(); document.execCommand('copy'); }
-    status.textContent = 'Copied to clipboard.';
+      if (s.id === myId) li.className = 'me';
+      li.innerHTML = `<span class="rank">${k + 1}</span>${s.avatar ? '<img alt="">' : '<span class="noface">💀</span>'}<span class="who"><b></b><small></small></span><span class="pts"></span>`;
+      if (s.avatar) li.querySelector('img').src = `/api/scores/${encodeURIComponent(s.id)}/avatar`;
+      li.querySelector('b').textContent = s.name;
+      li.querySelector('small').textContent = s.death;
+      li.querySelector('small').title = s.death;
+      li.querySelector('.pts').textContent = Number(s.score).toLocaleString();
+      ol.appendChild(li);
+    });
   });
-
-  downloadBtn.addEventListener('click', () => {
-    const blob = new Blob([output.value], { type: 'text/plain' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = currentName + '.txt';
-    a.click();
-    URL.revokeObjectURL(a.href);
-  });
-
-  function clearOutput() {
-    output.value = ''; fileInput.value = '';
-    fileName.textContent = 'No file loaded'; status.textContent = '';
-    setButtons();
-  }
-  clearBtn.addEventListener('click', clearOutput);
-  output.addEventListener('input', setButtons);
-  $('refreshBtn').addEventListener('click', () => refreshHistory().catch(handleError));
-
-  // ---- start
-  const saved = store.get(PW_KEY);
-  if (saved) unlock(saved, !!(() => { try { return localStorage.getItem(PW_KEY); } catch { return null; } })());
-  else showLogin();
+}
+loadBoard();
 </script>
 </body>
 </html>
