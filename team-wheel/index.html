@@ -108,6 +108,7 @@ let rotation = 0, spinning = false, lastAdded = null, editor = false;
 
 const $ = id => document.getElementById(id);
 const keyOf = n => n.trim().toLowerCase().replace(/\s+/g,' ');
+const docId = k => k.replace(/[^a-z0-9_~:@+-]/g,'_').slice(0,120) || '_';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // Draw wheel
@@ -184,7 +185,7 @@ $('form').addEventListener('submit', async e => {
   spinTo(team);
   const entry = {name, team, at: Date.now()};
   players[key] = entry; // reserve immediately so a double-click can't spin twice
-  if (col) { try { await col.doc(key.replace(/[\/.]/g,'_')).set(entry); } catch(err){} } else saveLocal();
+  if (col) { try { await col.doc(docId(key)).set(entry); } catch(err){} } else saveLocal();
   const dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 700 : 5300;
   setTimeout(() => {
     lastAdded = key;
@@ -200,7 +201,7 @@ $('reset').addEventListener('click', async () => {
   const btn = $('reset');
   if (btn.dataset.armed !== '1') { btn.dataset.armed='1'; btn.textContent='Tap again to clear everyone'; setTimeout(()=>{btn.dataset.armed='';btn.textContent='Clear leaderboard';},4000); return; }
   btn.dataset.armed=''; btn.textContent='Clear leaderboard';
-  if (col) { for (const k of Object.keys(players)) { try { await col.doc(k.replace(/[\/.]/g,'_')).delete(); } catch(e){} } }
+  if (col) { for (const k of Object.keys(players)) { try { await col.doc(docId(k)).delete(); } catch(e){} } }
   players = {}; lastAdded = null; saveLocal(); render();
 });
 
