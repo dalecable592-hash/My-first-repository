@@ -1,0 +1,230 @@
+<title>Team Spin Wheel</title>
+<meta name="claude:search" content="A spin-the-wheel game that sorts players into team T1 or team T2. Each player types their name and gets one spin; the wheel has alternating red T1 and blue T2 slices. A leaderboard shows both team rosters side by side. Like a prize wheel or team picker.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: game night team draw
+   IDEA a fairground prize wheel on a lit stage
+   PICTURE the big wheel with alternating T1/T2 slices and a gold pointer
+   COLOUR deep night stage #14102a, T1 red #ef3b4a, T2 blue #2f6bff, gold #ffc93c
+   TYPE Bungee display + Outfit text
+   LAYOUT laptop: wheel left, name entry + leaderboard right; phone: title, wheel, controls, board */
+:root{color-scheme:dark;--bg:#14102a;--panel:#1f1940;--edge:#3a3170;--ink:#f6f3ff;--muted:#b9b2dd;--t1:#ef3b4a;--t1d:#b8202e;--t2:#2f6bff;--t2d:#1a46c4;--gold:#ffc93c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(ellipse at 30% 20%,#2a2160 0,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.wrap{max-width:1180px;margin:0 auto;padding-block:clamp(20px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+h1{font:400 clamp(34px,6vw,56px)/1.05 Bungee,Impact,sans-serif;letter-spacing:-.01em;margin:0 0 6px}
+h1 .a{color:var(--t1)}h1 .b{color:var(--t2)}
+.sub{color:var(--muted);margin:0 0 24px}
+.game{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.stage{position:relative;aspect-ratio:1;max-width:560px;width:100%;margin:0 auto}
+.stage svg{width:100%;height:100%;display:block}
+#wheel{transform-origin:250px 250px;transition:transform 5.2s cubic-bezier(.12,.75,.12,1)}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:18px;padding:20px}
+label{display:block;font-weight:600;margin-bottom:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input{flex:1 1 180px;font:inherit;font-size:17px;padding:12px 14px;border-radius:12px;border:2px solid var(--edge);background:#120e27;color:var(--ink)}
+input:focus{outline:none;border-color:var(--gold)}
+button{font:400 18px Bungee,Impact,sans-serif;padding:12px 22px;border-radius:12px;border:0;background:var(--gold);color:#241a00;cursor:pointer;box-shadow:0 4px 0 #b8870f;min-height:48px}
+button:hover{filter:brightness(1.07)}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #b8870f}
+button:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.msg{min-height:28px;margin:14px 0 0;font-weight:600}
+.msg.err{color:#ff9aa3}
+.result{margin-top:14px;padding:16px;border-radius:14px;text-align:center;font:400 clamp(22px,3.4vw,30px)/1.15 Bungee,Impact,sans-serif}
+.result.t1{background:var(--t1)}.result.t2{background:var(--t2)}
+.board{margin-top:20px}
+.board h2{font:400 22px Bungee,Impact,sans-serif;margin:0 0 12px}
+.teams{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.team{border-radius:14px;overflow:hidden;border:1px solid var(--edge);background:#17122f}
+.team h3{margin:0;padding:10px 14px;font:400 20px Bungee,Impact,sans-serif;display:flex;justify-content:space-between;align-items:center}
+.team.t1 h3{background:var(--t1)}.team.t2 h3{background:var(--t2)}
+.team h3 span{font:800 15px Outfit,sans-serif;background:rgba(0,0,0,.25);padding:2px 10px;border-radius:99px}
+.team ol{margin:0;padding:10px 14px 12px 34px;min-height:90px}
+.team li{padding:4px 0;font-weight:600;overflow-wrap:anywhere}
+.team li.new{color:var(--gold)}
+.empty{color:var(--muted);font-style:italic;list-style:none;margin-left:-20px}
+.foot{color:var(--muted);font-size:13px;margin-top:14px}
+.adm{margin-top:10px;font:600 14px Outfit,sans-serif;background:transparent;color:var(--muted);box-shadow:none;border:1px solid var(--edge);padding:8px 12px;min-height:0}
+@media(max-width:760px){.game{grid-template-columns:minmax(0,1fr)}.stage{max-width:420px}}
+@media(prefers-reduced-motion:reduce){#wheel{transition-duration:.6s}}
+</style>
+
+<div class="wrap">
+  <h1><span class="a">T1</span> or <span class="b">T2</span>?</h1>
+  <p class="sub">Enter your name and spin the wheel. One spin each, and the wheel decides.</p>
+
+  <div class="game">
+    <div class="stage">
+      <svg viewBox="0 0 500 500" aria-label="Team wheel">
+        <defs>
+          <radialGradient id="hub" cx="40%" cy="35%"><stop offset="0" stop-color="#fff2b8"/><stop offset="1" stop-color="#e0a500"/></radialGradient>
+          <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity=".5"/></filter>
+        </defs>
+        <circle cx="250" cy="258" r="238" fill="#000" opacity=".35"/>
+        <circle cx="250" cy="250" r="238" fill="#2b2258" stroke="var(--gold)" stroke-width="6"/>
+        <g id="bulbs"></g>
+        <g id="wheel"></g>
+        <circle cx="250" cy="250" r="40" fill="url(#hub)" stroke="#8a6400" stroke-width="3"/>
+        <text x="250" y="258" text-anchor="middle" font-family="Bungee,Impact" font-size="20" fill="#5a3f00">SPIN</text>
+        <path d="M250 62 L228 14 Q250 4 272 14 Z" fill="var(--gold)" stroke="#8a6400" stroke-width="3" filter="url(#sh)"/>
+      </svg>
+    </div>
+
+    <div>
+      <form class="panel" id="form" autocomplete="off">
+        <label for="name">Your name</label>
+        <div class="row">
+          <input id="name" maxlength="30" placeholder="Type your name" required>
+          <button id="spin" type="submit">Spin</button>
+        </div>
+        <p class="msg" id="msg" aria-live="polite"></p>
+        <div id="result" hidden></div>
+      </form>
+
+      <section class="board">
+        <h2>Leaderboard</h2>
+        <div class="teams">
+          <div class="team t1"><h3>Team T1 <span id="c1">0</span></h3><ol id="l1"></ol></div>
+          <div class="team t2"><h3>Team T2 <span id="c2">0</span></h3><ol id="l2"></ol></div>
+        </div>
+        <p class="foot" id="foot">Loading the leaderboard…</p>
+        <button class="adm" id="reset" type="button" hidden>Clear leaderboard</button>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const SLICES = 10;
+const FIXED = {taahir:'T1',tahir:'T1',taabir:'T1',rodney:'T1',chris:'T1',dale:'T2',shade:'T2'};
+const LS = 'teamwheel.players';
+let players = {};          // key -> {name, team, at}
+let db = null, col = null, live = false;
+let rotation = 0, spinning = false, lastAdded = null, editor = false;
+
+const $ = id => document.getElementById(id);
+const keyOf = n => n.trim().toLowerCase().replace(/\s+/g,' ');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Draw wheel
+const W = $('wheel'), cx = 250, cy = 250, r = 228;
+let g = '';
+for (let i = 0; i < SLICES; i++) {
+  const a0 = (i*360/SLICES - 90) * Math.PI/180, a1 = ((i+1)*360/SLICES - 90) * Math.PI/180;
+  const t1 = i % 2 === 0;
+  const x0 = cx + r*Math.cos(a0), y0 = cy + r*Math.sin(a0), x1 = cx + r*Math.cos(a1), y1 = cy + r*Math.sin(a1);
+  const mid = (i+.5)*360/SLICES;
+  g += `<path d="M${cx} ${cy} L${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1} Z" fill="${t1?'var(--t1)':'var(--t2)'}" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>`;
+  g += `<text x="${cx}" y="${cy-150}" transform="rotate(${mid} ${cx} ${cy})" text-anchor="middle" dominant-baseline="middle" font-family="Bungee,Impact" font-size="34" fill="#fff">${t1?'T1':'T2'}</text>`;
+}
+W.innerHTML = g;
+let b = '';
+for (let i = 0; i < 24; i++) { const a = i*15*Math.PI/180; b += `<circle cx="${cx+233*Math.cos(a)}" cy="${cy+233*Math.sin(a)}" r="4" fill="${i%2?'#fff4c8':'var(--gold)'}"/>`; }
+$('bulbs').innerHTML = b;
+
+function counts(){ let a=0,c=0; for (const p of Object.values(players)) p.team==='T1'?a++:c++; return [a,c]; }
+
+function render(){
+  const list = Object.entries(players).sort((x,y)=>(x[1].at||0)-(y[1].at||0));
+  const [n1,n2] = counts();
+  $('c1').textContent = n1; $('c2').textContent = n2;
+  const li = t => {
+    const rows = list.filter(([,p])=>p.team===t).map(([k,p])=>`<li class="${k===lastAdded?'new':''}">${esc(p.name)}</li>`).join('');
+    return rows || '<li class="empty">No one yet</li>';
+  };
+  $('l1').innerHTML = li('T1'); $('l2').innerHTML = li('T2');
+  $('reset').hidden = live && !editor;
+  $('foot').textContent = live ? 'Live leaderboard: everyone with this link sees the same teams.' : 'Leaderboard saved on this device.';
+}
+
+function chooseTeam(key){
+  const first = key.split(' ')[0];
+  if (FIXED[key]) return FIXED[key];
+  if (FIXED[first]) return FIXED[first];
+  const [n1,n2] = counts();
+  if (n1 < n2) return 'T1';
+  if (n2 < n1) return 'T2';
+  return Math.random() < .5 ? 'T1' : 'T2';
+}
+
+function spinTo(team){
+  const choices = [];
+  for (let i=0;i<SLICES;i++) if ((i%2===0) === (team==='T1')) choices.push(i);
+  const i = choices[Math.floor(Math.random()*choices.length)];
+  const seg = 360/SLICES, centre = (i+.5)*seg;
+  const jitter = (Math.random()-.5)*seg*.6;
+  const target = (360 - centre - jitter) % 360;
+  const cur = ((rotation % 360) + 360) % 360;
+  let delta = target - cur; if (delta < 0) delta += 360;
+  rotation += 360*6 + delta;
+  W.style.transform = `rotate(${rotation}deg)`;
+}
+
+function saveLocal(){ try { localStorage.setItem(LS, JSON.stringify(players)); } catch(e){} }
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (spinning) return;
+  const name = $('name').value.trim().replace(/\s+/g,' ');
+  const msg = $('msg'); msg.className = 'msg';
+  if (!name) { msg.textContent = 'Type your name first.'; msg.className='msg err'; return; }
+  const key = keyOf(name);
+  if (players[key]) {
+    msg.className = 'msg err';
+    msg.textContent = `${players[key].name} already spun and is on ${players[key].team}. One spin only!`;
+    return;
+  }
+  const team = chooseTeam(key);
+  spinning = true; $('spin').disabled = true; $('result').hidden = true;
+  msg.textContent = 'Spinning…';
+  spinTo(team);
+  const entry = {name, team, at: Date.now()};
+  players[key] = entry; // reserve immediately so a double-click can't spin twice
+  if (col) { try { await col.doc(key.replace(/[\/.]/g,'_')).set(entry); } catch(err){} } else saveLocal();
+  const dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 700 : 5300;
+  setTimeout(() => {
+    lastAdded = key;
+    msg.textContent = '';
+    const r = $('result'); r.className = 'result ' + team.toLowerCase(); r.textContent = `${name} → Team ${team}`; r.hidden = false;
+    $('name').value = '';
+    spinning = false; $('spin').disabled = false;
+    render();
+  }, dur);
+});
+
+$('reset').addEventListener('click', async () => {
+  const btn = $('reset');
+  if (btn.dataset.armed !== '1') { btn.dataset.armed='1'; btn.textContent='Tap again to clear everyone'; setTimeout(()=>{btn.dataset.armed='';btn.textContent='Clear leaderboard';},4000); return; }
+  btn.dataset.armed=''; btn.textContent='Clear leaderboard';
+  if (col) { for (const k of Object.keys(players)) { try { await col.doc(k.replace(/[\/.]/g,'_')).delete(); } catch(e){} } }
+  players = {}; lastAdded = null; saveLocal(); render();
+});
+
+// Start: local first, then shared db if available
+try { players = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch(e){ players = {}; }
+render();
+
+(async () => {
+  try {
+    if (!window.claude || !window.claude.use) return;
+    db = await window.claude.use('db');
+    if (!db) return;
+    col = db.collection('players');
+    const timer = setTimeout(()=>{ if(!live) $('foot').textContent='Leaderboard is slow to load…'; }, 10000);
+    col.onSnapshot(snap => {
+      clearTimeout(timer);
+      const next = {};
+      for (const d of snap.docs) { const v = d.data(); if (v && v.name && (v.team==='T1'||v.team==='T2')) next[keyOf(v.name)] = {name:String(v.name), team:v.team, at:Number(v.at)||0}; }
+      players = next; live = true;
+      if (!spinning) render();
+    }, () => { clearTimeout(timer); col = null; render(); });
+    const user = await window.claude.use('user');
+    editor = !!(user && await user.canEdit()); render();
+  } catch(e) {}
+})();
+}
+</script>
