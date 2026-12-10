@@ -91,7 +91,10 @@ button:disabled{opacity:.5;cursor:not-allowed;transform:none}
           <div class="team t2"><h3>Team T2 <span id="c2">0</span></h3><ol id="l2"></ol></div>
         </div>
         <p class="foot" id="foot">Loading the leaderboard…</p>
-        <button class="adm" id="reset" type="button" hidden>Clear leaderboard</button>
+        <div class="row" style="margin-top:10px">
+          <input id="pw" type="password" placeholder="Admin password" hidden style="flex:0 1 220px;font-size:16px;padding:8px 12px">
+          <button class="adm" id="reset" type="button" hidden style="margin-top:0">Clear leaderboard</button>
+        </div>
       </section>
     </div>
   </div>
@@ -104,7 +107,7 @@ const FIXED = {taahir:'T1',tahir:'T1',taabir:'T1',rodney:'T1',chris:'T1',dale:'T
 const LS = 'teamwheel.players';
 let players = {};          // key -> {name, team, at}
 let db = null, col = null, live = false;
-let rotation = 0, spinning = false, lastAdded = null, editor = false;
+let rotation = 0, spinning = false, lastAdded = null, editor = false, api = false;
 
 const $ = id => document.getElementById(id);
 const keyOf = n => n.trim().toLowerCase().replace(/\s+/g,' ');
@@ -138,8 +141,8 @@ function render(){
     return rows || '<li class="empty">No one yet</li>';
   };
   $('l1').innerHTML = li('T1'); $('l2').innerHTML = li('T2');
-  $('reset').hidden = live && !editor;
-  $('foot').textContent = live ? 'Live leaderboard: everyone with this link sees the same teams.' : 'Leaderboard saved on this device.';
+  $('reset').hidden = live && !editor && !api;
+  $('foot').textContent = api ? 'Live leaderboard: everyone on this site sees the same teams.' : live ? 'Live leaderboard: everyone with this link sees the same teams.' : 'Leaderboard saved on this device.';
 }
 
 function chooseTeam(key){
@@ -179,13 +182,32 @@ $('form').addEventListener('submit', async e => {
     msg.textContent = `${players[key].name} already spun and is on ${players[key].team}. One spin only!`;
     return;
   }
-  const team = chooseTeam(key);
   spinning = true; $('spin').disabled = true; $('result').hidden = true;
+  let team, entry;
+  if (api) {
+    msg.textContent = 'Getting ready…';
+    try {
+      const r = await fetch('/api/players', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({name})});
+      const data = await r.json();
+      if (r.status === 409 && data.player) {
+        players[keyOf(data.player.name)] = data.player; render();
+        msg.className = 'msg err'; msg.textContent = `${data.player.name} already spun and is on ${data.player.team}. One spin only!`;
+        spinning = false; $('spin').disabled = false; return;
+      }
+      if (!r.ok || !data.player) throw new Error(data.error || 'failed');
+      entry = data.player; team = entry.team;
+    } catch(err) {
+      msg.className = 'msg err'; msg.textContent = 'Could not reach the leaderboard. Try again.';
+      spinning = false; $('spin').disabled = false; return;
+    }
+  } else {
+    team = chooseTeam(key);
+    entry = {name, team, at: Date.now()};
+  }
   msg.textContent = 'Spinning…';
   spinTo(team);
-  const entry = {name, team, at: Date.now()};
   players[key] = entry; // reserve immediately so a double-click can't spin twice
-  if (col) { try { await col.doc(docId(key)).set(entry); } catch(err){} } else saveLocal();
+  if (api) {} else if (col) { try { await col.doc(docId(key)).set(entry); } catch(err){} } else saveLocal();
   const dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 700 : 5300;
   setTimeout(() => {
     lastAdded = key;
@@ -201,6 +223,14 @@ $('reset').addEventListener('click', async () => {
   const btn = $('reset');
   if (btn.dataset.armed !== '1') { btn.dataset.armed='1'; btn.textContent='Tap again to clear everyone'; setTimeout(()=>{btn.dataset.armed='';btn.textContent='Clear leaderboard';},4000); return; }
   btn.dataset.armed=''; btn.textContent='Clear leaderboard';
+  if (api) {
+    const pw = $('pw');
+    if (pw.hidden || !pw.value) { pw.hidden = false; pw.focus(); $('msg').className='msg'; $('msg').textContent = 'Enter the admin password, then tap Clear twice.'; return; }
+    const r = await fetch('/api/players', {method:'DELETE', headers:{'x-admin-password': pw.value}}).catch(()=>null);
+    if (!r || !r.ok) { const d = r ? await r.json().catch(()=>({})) : {}; $('msg').className='msg err'; $('msg').textContent = d.error || 'Could not clear the leaderboard.'; return; }
+    pw.value = ''; pw.hidden = true; $('msg').className='msg'; $('msg').textContent = 'Leaderboard cleared.';
+    players = {}; lastAdded = null; render(); return;
+  }
   if (col) { for (const k of Object.keys(players)) { try { await col.doc(docId(k)).delete(); } catch(e){} } }
   players = {}; lastAdded = null; saveLocal(); render();
 });
@@ -209,7 +239,25 @@ $('reset').addEventListener('click', async () => {
 try { players = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch(e){ players = {}; }
 render();
 
+async function loadApi(){
+  const r = await fetch('/api/players', {cache:'no-store'});
+  if (!r.ok || !(r.headers.get('content-type')||'').includes('json')) throw new Error('no api');
+  const d = await r.json();
+  const next = {};
+  for (const p of d.players || []) next[keyOf(p.name)] = p;
+  players = next; api = true; live = true;
+  if (!spinning) render();
+  $('foot').textContent = 'Live leaderboard: everyone on this site sees the same teams.';
+}
+
 (async () => {
+  if (location.protocol.startsWith('http')) {
+    try {
+      await loadApi();
+      setInterval(() => { loadApi().catch(()=>{}); }, 5000);
+      return;
+    } catch(e) {}
+  }
   try {
     if (!window.claude || !window.claude.use) return;
     db = await window.claude.use('db');

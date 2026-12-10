@@ -1,0 +1,14 @@
+{
+  "name": "team-wheel",
+  "version": "1.0.0",
+  "description": "Spin the wheel to land on team T1 or T2, with a shared leaderboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node test/dev-server.mjs",
+    "test": "node test/handler.test.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.11"
+  }
+}
