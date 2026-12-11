@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paintball Arena</title>
+<style>
+  :root {
+    --bg: #0f141a;
+    --panel: rgba(14, 18, 24, 0.92);
+    --text: #f4f1ea;
+    --muted: #a9b0ba;
+    --line: rgba(255,255,255,0.1);
+    --red: #ff3b4f;
+    --blue: #2f8cff;
+    --gold: #ffd400;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  canvas { display: block; }
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px;
+    background: rgba(6, 9, 13, 0.6); z-index: 10; }
+  .hidden { display: none !important; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px;
+    width: 100%; max-width: 560px; max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 24px 70px rgba(0,0,0,.55); }
+  h1 { margin: 0; font-size: clamp(30px, 6vw, 44px); letter-spacing: -0.5px; line-height: 1.05; text-align: center; }
+  h1 .r { color: var(--red); } h1 .b { color: var(--blue); }
+  h2 { margin: 0 0 6px; font-size: 26px; text-align: center; }
+  p { color: var(--muted); line-height: 1.45; margin: 8px 0; }
+  .center { text-align: center; }
+  label.lbl { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--muted); margin: 14px 0 6px; }
+  input[type=text] { font: inherit; font-size: 17px; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--line);
+    background: rgba(255,255,255,0.06); color: var(--text); width: 100%; outline: none; }
+  input[type=text]:focus { border-color: var(--gold); }
+  button { font: inherit; font-weight: 700; font-size: 16px; border: 0; border-radius: 999px; padding: 11px 22px;
+    background: var(--red); color: #fff; cursor: pointer; box-shadow: 0 4px 0 #a81a2c; }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #a81a2c; }
+  button.blue { background: var(--blue); box-shadow: 0 4px 0 #1757a8; }
+  button.ghost { background: rgba(255,255,255,0.08); box-shadow: none; color: var(--text); }
+  button.gold { background: var(--gold); color: #1b1b1b; box-shadow: 0 4px 0 #a88c00; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > input { flex: 1; min-width: 0; }
+  .stack { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+  .err { color: #ff8fa0; min-height: 1.3em; font-size: 14px; margin-top: 8px; text-align: center; }
+  .faces { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .face-opt { border: 2px solid var(--line); border-radius: 14px; padding: 6px; background: rgba(255,255,255,0.04);
+    cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--muted);
+    box-shadow: none; }
+  .face-opt img, .face-opt .ph { width: 52px; height: 70px; object-fit: contain; }
+  .face-opt .ph { display: flex; align-items: center; justify-content: center; font-size: 28px; }
+  .face-opt.sel { border-color: var(--gold); color: var(--text); }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .keys b { color: var(--text); }
+  .code { font-size: 44px; font-weight: 900; letter-spacing: 8px; color: var(--gold); text-align: center; }
+  .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+  .team { border-radius: 14px; padding: 10px; background: rgba(255,255,255,0.04); border-top: 4px solid; }
+  .team.t0 { border-color: var(--red); } .team.t1 { border-color: var(--blue); }
+  .team h3 { margin: 0 0 6px; font-size: 15px; display: flex; justify-content: space-between; }
+  .team ul { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  .team li { display: flex; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .team li .s { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .team li.me { color: var(--gold); font-weight: 700; }
+  .tag { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weight: 700; align-self: center; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .small { font-size: 13px; }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%,-50%); }
+  #crosshair::before, #crosshair::after { content: ""; position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
+  #crosshair::before { left: 10px; top: 0; width: 2px; height: 22px; }
+  #crosshair::after { top: 10px; left: 0; height: 2px; width: 22px; }
+  #hitmark { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%) rotate(45deg); width: 34px; height: 34px;
+    opacity: 0; transition: opacity .25s; }
+  #hitmark::before, #hitmark::after { content: ""; position: absolute; background: var(--gold); }
+  #hitmark::before { left: 16px; top: 0; width: 3px; height: 34px; }
+  #hitmark::after { top: 16px; left: 0; height: 3px; width: 34px; }
+  #topbar { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: stretch;
+    border-radius: 14px; overflow: hidden; font-weight: 900; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+  #topbar > div { padding: 6px 16px; font-size: 24px; display: flex; align-items: center; gap: 8px; }
+  #scR { background: var(--red); } #scB { background: var(--blue); }
+  #timer { background: rgba(10,13,18,.85); min-width: 92px; justify-content: center; font-variant-numeric: tabular-nums; }
+  #status { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); font-weight: 700; font-size: 14px;
+    background: rgba(10,13,18,.75); padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
+  #feed { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+  #feed div { background: rgba(10,13,18,.75); padding: 5px 10px; border-radius: 8px; font-weight: 700; font-size: 14px; }
+  #ammo { position: absolute; right: 16px; bottom: 16px; background: rgba(10,13,18,.8); padding: 8px 14px; border-radius: 12px;
+    font-weight: 900; font-size: 26px; font-variant-numeric: tabular-nums; }
+  #ammo small { font-size: 13px; color: var(--muted); font-weight: 700; display: block; }
+  #me { position: absolute; left: 16px; bottom: 16px; background: rgba(10,13,18,.8); padding: 8px 14px; border-radius: 12px;
+    font-weight: 800; display: flex; align-items: center; gap: 10px; }
+  #me img { width: 34px; height: 44px; object-fit: contain; }
+  #big { position: absolute; left: 50%; top: 38%; transform: translate(-50%,-50%); font-size: 110px; font-weight: 900;
+    text-shadow: 0 6px 0 rgba(0,0,0,.4); }
+  #splatted { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 34px; font-weight: 900; text-shadow: 0 3px 0 rgba(0,0,0,.6); background-size: cover; }
+  #splatted small { font-size: 18px; font-weight: 700; }
+  #board { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(560px, 92vw); }
+</style>
+</head>
+<body>
+<div id="hud" class="hidden">
+  <div id="topbar"><div id="scR">0</div><div id="timer">WARM-UP</div><div id="scB">0</div></div>
+  <div id="status"></div>
+  <div id="feed"></div>
+  <div id="crosshair"></div>
+  <div id="hitmark"></div>
+  <div id="me"><img id="meFace" alt=""><span id="meName"></span></div>
+  <div id="ammo"><small>PAINT</small><span id="ammoN">30</span></div>
+  <div id="big"></div>
+  <div id="splatted" class="hidden"></div>
+  <div id="board" class="card hidden"></div>
+</div>
+
+<!-- main menu -->
+<div class="overlay" id="menu">
+  <div class="card">
+    <h1><span class="r">Paintball</span> <span class="b">Arena</span></h1>
+    <p class="center">Red vs Blue, first person. Splat the other team as many times as you can in 2 minutes.</p>
+    <label class="lbl" for="nameIn">Your name</label>
+    <input type="text" id="nameIn" maxlength="16" placeholder="Player" autocomplete="nickname">
+    <label class="lbl">Your face</label>
+    <div class="faces" id="faces">
+      <button class="face-opt" data-face="a"><img src="faces/a.png" alt="">Face 1</button>
+      <button class="face-opt" data-face="b"><img src="faces/b.png" alt="">Face 2</button>
+      <button class="face-opt" data-face="upload"><img id="upImg" class="hidden" alt=""><span class="ph" id="upPh">📷</span>Your photo</button>
+      <button class="face-opt" data-face="none"><span class="ph">🥽</span>Mask only</button>
+    </div>
+    <input type="file" id="fileIn" accept="image/*" class="hidden">
+    <div class="stack">
+      <button id="createBtn">Create a room</button>
+      <div class="row">
+        <input type="text" id="codeIn" maxlength="4" placeholder="Room code" autocapitalize="characters" autocomplete="off">
+        <button class="blue" id="joinBtn">Join</button>
+      </div>
+    </div>
+    <div class="err" id="menuErr"></div>
+    <div class="keys">
+      <b>Mouse</b><span>Look · hold click to shoot</span>
+      <b>W A S D</b><span>Move · Space to jump</span>
+      <b>R</b><span>Reload · Tab: scoreboard · Esc: menu</span>
+      <b>Rules</b><span>One hit and you're out for 3s. Most splats in 2 min wins.</span>
+    </div>
+  </div>
+</div>
+
+<!-- connecting -->
+<div class="overlay hidden" id="connecting">
+  <div class="card center">
+    <h2>Connecting…</h2>
+    <p id="connMsg">Finding the host</p>
+    <div class="err" id="connErr"></div>
+    <button class="ghost hidden" id="connBack">Back</button>
+  </div>
+</div>
+
+<!-- pause / room menu -->
+<div class="overlay hidden" id="pause">
+  <div class="card">
+    <div class="center tag">Room code</div>
+    <div class="code" id="roomCode">----</div>
+    <div class="row"><input type="text" id="shareLink" readonly><button class="ghost" id="copyBtn">Copy link</button></div>
+    <div class="teams" id="pauseTeams"></div>
+    <p class="center small" id="pauseNote"></p>
+    <div class="btns">
+      <button class="gold" id="playBtn">Click to play</button>
+      <button id="startBtn" class="hidden">Start 2-min round</button>
+      <button class="ghost" id="teamBtn">Switch team</button>
+      <button class="ghost" id="leaveBtn">Leave</button>
+    </div>
+    <div class="err" id="pauseErr"></div>
+  </div>
+</div>
+
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

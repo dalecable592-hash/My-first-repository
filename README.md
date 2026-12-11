@@ -36,3 +36,17 @@ The local server keeps files in memory only, so history is lost when it stops.
 crates (or runs between them) and you tag it with paint. Open `public/paintball/index.html`
 through any static server, or visit `/paintball/` on the deployed Netlify site.
 To use a different target, replace `public/paintball/face.png` with a cut-out face PNG (transparent background).
+
+## Paintball Arena (first-person, Red vs Blue)
+
+`public/fps/` is a first-person team paintball game for computers, played in 2-minute rounds.
+Open `/fps/` on the deployed site, create a room, and send the link to friends.
+
+- Players connect **directly to the host's browser** (WebRTC). Netlify only does matchmaking through
+  the function at `/api/fps` (`netlify/functions/fps.mjs`, logic in `lib/fps-signal.mjs`), which stores
+  connection offers in Netlify Blobs. The host must keep their tab open during play.
+- Some strict networks (certain work/school Wi-Fi or mobile carriers) block direct connections; a player on
+  one of those may fail to join. Switching to another network or a phone hotspot usually fixes it.
+- Players pick a face (two presets in `public/fps/faces/`, or upload their own photo, which stays in the game).
+- Three.js is vendored in `public/fps/vendor/`, so nothing loads from outside the site.
+- Test locally with `PORT=8888 node test/dev-server.mjs` and open `http://localhost:8888/fps/` in two browser windows.
