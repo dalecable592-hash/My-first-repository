@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Face pong</title>
+<meta name="description" content="Table tennis against the computer, played with a face for a ball.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d2c54;--table:#1a5fa8;--line:#fff;--red:#e63946;--ink:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(circle at 50% 30%,#164a85,var(--bg) 70%);color:var(--ink);font:16px/1.4 Rubik,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+header{width:100%;max-width:1000px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(24px,5vw,36px);font-weight:800;line-height:1.05}
+.board{display:flex;align-items:center;gap:14px;font-weight:800;font-size:clamp(28px,6vw,44px)}
+.board small{display:block;font-size:13px;font-weight:500;opacity:.8;text-align:center}
+.board span.dash{opacity:.5}
+select,button{font:500 16px Rubik,system-ui,sans-serif;min-height:44px;border-radius:10px;border:2px solid #fff3;background:#ffffff14;color:#fff;padding:0 14px;cursor:pointer}
+select option{color:#000}
+button:focus-visible,select:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+main{flex:1;width:100%;max-width:1000px;padding:0 16px 16px;display:flex;align-items:center;justify-content:center;position:relative}
+canvas{display:block;width:100%;max-height:100%;border-radius:14px;box-shadow:0 0 0 10px #5a3a1e,0 0 0 13px #3b2511,0 30px 60px #0008;background:var(--table);cursor:none}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#card{pointer-events:auto;background:#0d2c54ee;border:2px solid #fff3;border-radius:18px;padding:22px 26px;text-align:center;max-width:340px;margin:16px}
+#card h2{margin:0 0 6px;font-size:30px;line-height:1.05}
+#card p{margin:0 0 16px;opacity:.85}
+#card img{width:96px;height:96px;margin-bottom:8px;animation:spin 4s linear infinite}
+#go{background:var(--red);border-color:var(--red);font-weight:800;padding:0 28px}
+.hide{display:none!important}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#card img{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Face pong</h1>
+  <div class="board" aria-live="polite">
+    <div><small>You</small><span id="ps">0</span></div><span class="dash">–</span><div><small>Computer</small><span id="cs">0</span></div>
+  </div>
+  <select id="lvl" aria-label="Difficulty">
+    <option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Hard</option>
+  </select>
+</header>
+<main>
+  <canvas id="c" width="1000" height="560" aria-label="Ping pong table"></canvas>
+  <div id="overlay"><div id="card">
+    <img src="ball.png" alt="">
+    <h2 id="title">Ready?</h2>
+    <p id="msg">Move your paddle with the mouse, your finger, or the arrow keys / W and S. First to 7 wins.</p>
+    <button id="go">Play</button>
+  </div></div>
+</main>
+<script>
+{
+const cv=document.getElementById('c'),x=cv.getContext('2d'),W=cv.width,H=cv.height;
+const $=id=>document.getElementById(id);
+const face=new Image();face.src='ball.png';
+const WIN=7,PW=16,PH=110,R=34;
+const LV=[{spd:4.2,err:60,react:.55,ball:7},{spd:6,err:35,react:.75,ball:8.5},{spd:8.5,err:12,react:.92,ball:10}];
+let lv=LV[1],me={y:H/2},cpu={y:H/2,aim:0},b,ps=0,cs=0,run=false,pause=0,keys={},ac,shake=0,fx=null;
+// faces the ball pulls when hit: each bends the photo strip by strip
+const KINDS=['squish','long','eyes','grin','wobble'],WORDS=['Msp!!'];
+const bump=(v,c,w)=>Math.exp(-(((v-c)/w)**2));
+function ouch(big){fx={kind:KINDS[Math.random()*KINDS.length|0],t:big?40:22,d:big?40:22,word:big?WORDS[Math.random()*WORDS.length|0]:'',bx:0,by:0}}
+function drawFace(){const S=face.naturalWidth,N=40;let sx=1,sy=1,wf=()=>1,off=()=>0;
+  if(fx){const e=fx.t/fx.d,o=Math.cos((1-e)*Math.PI*5)*e,k=fx.kind;
+    if(k==='squish'){sx=1+.4*o;sy=1-.35*o}
+    else if(k==='long'){sx=1-.3*o;sy=1+.4*o}
+    else if(k==='eyes')wf=v=>1+.6*Math.abs(o)*bump(v,.36,.1)-.2*Math.abs(o)*bump(v,.72,.12);
+    else if(k==='grin')wf=v=>1+.6*Math.abs(o)*bump(v,.7,.09)-.15*Math.abs(o)*bump(v,.35,.12);
+    else off=v=>Math.sin(v*12+fx.t*.9)*R*.35*e}
+  for(let i=0;i<N;i++){const v=(i+.5)/N,dw=2*R*sx*wf(v),dh=2*R*sy/N;
+    x.drawImage(face,0,i*S/N,S,S/N,-dw/2+off(v),-R*sy+i*dh,dw,dh+.6)}}
+
+function reset(dir){b={x:W/2,y:H/2,vx:lv.ball*dir,vy:(Math.random()*2-1)*lv.ball*.5,rot:0,spin:0};cpu.aim=(Math.random()*2-1)*lv.err;pause=45}
+function beep(f,d=.07){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type='square';g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+
+function start(){ps=cs=0;$('ps').textContent=0;$('cs').textContent=0;lv=LV[+$('lvl').value];run=true;$('overlay').classList.add('hide');reset(Math.random()<.5?1:-1)}
+function end(won){run=false;$('title').textContent=won?'You win!':'Computer wins';$('msg').textContent=`Final score ${ps} – ${cs}. Another round?`;$('go').textContent='Play again';$('overlay').classList.remove('hide')}
+
+function point(mine){mine?ps++:cs++;$('ps').textContent=ps;$('cs').textContent=cs;beep(mine?660:180,.25);shake=12;
+  if(ps>=WIN||cs>=WIN)return end(ps>cs);reset(mine?1:-1)}
+
+function hit(p,px,dir){
+  if(Math.abs(b.y-p.y)>PH/2+R)return false;
+  const rel=(b.y-p.y)/(PH/2),sp=Math.min(Math.hypot(b.vx,b.vy)*1.05,lv.ball*2.1);
+  const ang=rel*Math.PI/3.2;b.vx=Math.cos(ang)*sp*dir;b.vy=Math.sin(ang)*sp;b.spin=rel*.25;b.x=px+dir*R;beep(dir>0?440:520);ouch(true);
+  if(dir<0)cpu.aim=(Math.random()*2-1)*lv.err;return true}
+
+function step(){
+  const kv=(keys.ArrowUp||keys.w?-1:0)+(keys.ArrowDown||keys.s?1:0);if(kv)me.y+=kv*11;
+  me.y=Math.max(PH/2,Math.min(H-PH/2,me.y));
+  // computer: follows the ball when it comes its way, drifts to the middle otherwise
+  const target=b.vx>0&&b.x>W*(1-lv.react)?b.y+cpu.aim:H/2;
+  cpu.y+=Math.max(-lv.spd,Math.min(lv.spd,(target-cpu.y)*.2));cpu.y=Math.max(PH/2,Math.min(H-PH/2,cpu.y));
+  if(pause>0){pause--;return}
+  b.x+=b.vx;b.y+=b.vy;b.rot+=b.vx*.012+b.spin;b.vy+=b.spin*.15;b.spin*=.99;
+  if(b.y<R||b.y>H-R){b.vy*=-1;b.y=b.y<R?R:H-R;beep(300,.04);if(!fx)ouch(false)}
+  const lx=30+PW,rx=W-30-PW;
+  if(b.vx<0&&b.x-R<lx&&b.x>lx-PW-R)hit(me,lx,1);
+  if(b.vx>0&&b.x+R>rx&&b.x<rx+PW+R)hit(cpu,rx,-1);
+  if(b.x<-R*2)point(false);else if(b.x>W+R*2)point(true)}
+
+function paddle(px,y,col){x.fillStyle='#000a';x.fillRect(px+4,y-PH/2+6,PW,PH);x.fillStyle=col;x.beginPath();x.roundRect(px,y-PH/2,PW,PH,8);x.fill();x.fillStyle='#c8955a';x.fillRect(px+(col===PCOL?-10:PW),y-8,10,16)}
+const PCOL='#e63946';
+function draw(){
+  x.save();if(shake>0){x.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.85;if(shake<.5)shake=0}
+  x.fillStyle='#1a5fa8';x.fillRect(-20,-20,W+40,H+40);
+  x.strokeStyle='#fff';x.lineWidth=8;x.strokeRect(4,4,W-8,H-8);x.lineWidth=3;x.beginPath();x.moveTo(0,H/2);x.lineTo(W,H/2);x.stroke();
+  x.fillStyle='#fffc';x.fillRect(W/2-3,0,6,H);x.fillStyle='#0004';x.fillRect(W/2+3,0,6,H);
+  for(let i=0;i<H;i+=14){x.fillStyle='#ffffff55';x.fillRect(W/2-1,i,2,7)}
+  paddle(30,me.y,PCOL);paddle(W-30-PW,cpu.y,'#222');
+  if(b){x.fillStyle='#0005';x.beginPath();x.ellipse(b.x+8,b.y+10,R,R*.85,0,0,7);x.fill();
+    x.save();x.translate(b.x,b.y);x.rotate(b.rot);
+    if(face.complete&&face.naturalWidth)drawFace();else{x.fillStyle='#fff';x.beginPath();x.arc(0,0,R,0,7);x.fill()}
+    x.restore();if(!fx){x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(b.x,b.y,R,0,7);x.stroke()}
+    if(fx&&fx.word){const a=Math.min(1,fx.t/12),tx=Math.min(W-90,Math.max(90,b.x)),ty=b.y<R*3.5?b.y+R+40:b.y-R-26;
+      x.globalAlpha=a;x.font='800 22px Rubik,sans-serif';const tw=x.measureText(fx.word).width+24;
+      x.fillStyle='#fff';x.beginPath();x.roundRect(tx-tw/2,ty-20,tw,36,18);x.fill();x.fillStyle='#e63946';x.textAlign='center';x.fillText(fx.word,tx,ty+6);x.globalAlpha=1}
+    if(fx&&--fx.t<=0)fx=null}
+  x.restore()}
+
+function loop(){if(run)step();draw();requestAnimationFrame(loop)}
+function toY(e){const r=cv.getBoundingClientRect();me.y=(e.clientY-r.top)/r.height*H}
+cv.addEventListener('pointermove',toY);cv.addEventListener('pointerdown',toY);
+addEventListener('keydown',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=true;if(e.key.startsWith('Arrow'))e.preventDefault();if((e.key===' '||e.key==='Enter')&&!run)start()});
+addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=false});
+$('go').addEventListener('click',start);
+$('lvl').addEventListener('change',e=>{lv=LV[+e.target.value];e.target.blur()});
+b={x:W/2,y:H/2,vx:0,vy:0,rot:0,spin:0};loop();
+}
+</script>
+</body>
+</html>
