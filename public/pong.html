@@ -59,7 +59,20 @@ const $=id=>document.getElementById(id);
 const face=new Image();face.src='ball.png';
 const WIN=7,PW=16,PH=110,R=34;
 const LV=[{spd:4.2,err:60,react:.55,ball:7},{spd:6,err:35,react:.75,ball:8.5},{spd:8.5,err:12,react:.92,ball:10}];
-let lv=LV[1],me={y:H/2},cpu={y:H/2,aim:0},b,ps=0,cs=0,run=false,pause=0,keys={},ac,shake=0;
+let lv=LV[1],me={y:H/2},cpu={y:H/2,aim:0},b,ps=0,cs=0,run=false,pause=0,keys={},ac,shake=0,fx=null;
+// faces the ball pulls when hit: each bends the photo strip by strip
+const KINDS=['squish','long','eyes','grin','wobble'],WORDS=['Msp!!'];
+const bump=(v,c,w)=>Math.exp(-(((v-c)/w)**2));
+function ouch(big){fx={kind:KINDS[Math.random()*KINDS.length|0],t:big?40:22,d:big?40:22,word:big?WORDS[Math.random()*WORDS.length|0]:'',bx:0,by:0}}
+function drawFace(){const S=face.naturalWidth,N=40;let sx=1,sy=1,wf=()=>1,off=()=>0;
+  if(fx){const e=fx.t/fx.d,o=Math.cos((1-e)*Math.PI*5)*e,k=fx.kind;
+    if(k==='squish'){sx=1+.4*o;sy=1-.35*o}
+    else if(k==='long'){sx=1-.3*o;sy=1+.4*o}
+    else if(k==='eyes')wf=v=>1+.6*Math.abs(o)*bump(v,.36,.1)-.2*Math.abs(o)*bump(v,.72,.12);
+    else if(k==='grin')wf=v=>1+.6*Math.abs(o)*bump(v,.7,.09)-.15*Math.abs(o)*bump(v,.35,.12);
+    else off=v=>Math.sin(v*12+fx.t*.9)*R*.35*e}
+  for(let i=0;i<N;i++){const v=(i+.5)/N,dw=2*R*sx*wf(v),dh=2*R*sy/N;
+    x.drawImage(face,0,i*S/N,S,S/N,-dw/2+off(v),-R*sy+i*dh,dw,dh+.6)}}
 
 function reset(dir){b={x:W/2,y:H/2,vx:lv.ball*dir,vy:(Math.random()*2-1)*lv.ball*.5,rot:0,spin:0};cpu.aim=(Math.random()*2-1)*lv.err;pause=45}
 function beep(f,d=.07){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type='square';g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
@@ -73,7 +86,7 @@ function point(mine){mine?ps++:cs++;$('ps').textContent=ps;$('cs').textContent=c
 function hit(p,px,dir){
   if(Math.abs(b.y-p.y)>PH/2+R)return false;
   const rel=(b.y-p.y)/(PH/2),sp=Math.min(Math.hypot(b.vx,b.vy)*1.05,lv.ball*2.1);
-  const ang=rel*Math.PI/3.2;b.vx=Math.cos(ang)*sp*dir;b.vy=Math.sin(ang)*sp;b.spin=rel*.25;b.x=px+dir*R;beep(dir>0?440:520);
+  const ang=rel*Math.PI/3.2;b.vx=Math.cos(ang)*sp*dir;b.vy=Math.sin(ang)*sp;b.spin=rel*.25;b.x=px+dir*R;beep(dir>0?440:520);ouch(true);
   if(dir<0)cpu.aim=(Math.random()*2-1)*lv.err;return true}
 
 function step(){
@@ -84,7 +97,7 @@ function step(){
   cpu.y+=Math.max(-lv.spd,Math.min(lv.spd,(target-cpu.y)*.2));cpu.y=Math.max(PH/2,Math.min(H-PH/2,cpu.y));
   if(pause>0){pause--;return}
   b.x+=b.vx;b.y+=b.vy;b.rot+=b.vx*.012+b.spin;b.vy+=b.spin*.15;b.spin*=.99;
-  if(b.y<R||b.y>H-R){b.vy*=-1;b.y=b.y<R?R:H-R;beep(300,.04)}
+  if(b.y<R||b.y>H-R){b.vy*=-1;b.y=b.y<R?R:H-R;beep(300,.04);if(!fx)ouch(false)}
   const lx=30+PW,rx=W-30-PW;
   if(b.vx<0&&b.x-R<lx&&b.x>lx-PW-R)hit(me,lx,1);
   if(b.vx>0&&b.x+R>rx&&b.x<rx+PW+R)hit(cpu,rx,-1);
@@ -101,8 +114,12 @@ function draw(){
   paddle(30,me.y,PCOL);paddle(W-30-PW,cpu.y,'#222');
   if(b){x.fillStyle='#0005';x.beginPath();x.ellipse(b.x+8,b.y+10,R,R*.85,0,0,7);x.fill();
     x.save();x.translate(b.x,b.y);x.rotate(b.rot);
-    if(face.complete&&face.naturalWidth)x.drawImage(face,-R,-R,R*2,R*2);else{x.fillStyle='#fff';x.beginPath();x.arc(0,0,R,0,7);x.fill()}
-    x.restore();x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(b.x,b.y,R,0,7);x.stroke()}
+    if(face.complete&&face.naturalWidth)drawFace();else{x.fillStyle='#fff';x.beginPath();x.arc(0,0,R,0,7);x.fill()}
+    x.restore();if(!fx){x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(b.x,b.y,R,0,7);x.stroke()}
+    if(fx&&fx.word){const a=Math.min(1,fx.t/12),tx=Math.min(W-90,Math.max(90,b.x)),ty=b.y<R*3.5?b.y+R+40:b.y-R-26;
+      x.globalAlpha=a;x.font='800 22px Rubik,sans-serif';const tw=x.measureText(fx.word).width+24;
+      x.fillStyle='#fff';x.beginPath();x.roundRect(tx-tw/2,ty-20,tw,36,18);x.fill();x.fillStyle='#e63946';x.textAlign='center';x.fillText(fx.word,tx,ty+6);x.globalAlpha=1}
+    if(fx&&--fx.t<=0)fx=null}
   x.restore()}
 
 function loop(){if(run)step();draw();requestAnimationFrame(loop)}
