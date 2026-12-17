@@ -3584,7 +3584,7 @@ var CP_PROMPT=['You are analysing customer satisfaction (CSAT) survey comments f
 '[FOCUS]',
 'Three short phrases (up to 4 words each) separated by " | ".',
 '',
-'Rules: keep the labels exactly as written. Use "- " for bullets and " | " between an action\u2019s title and description. Do not add headings, tables, notes or explanations.'].join('\n');
+'Rules: reply in plain text, not markdown. Put each label on its own line and each bullet or action on its own line. Keep the labels exactly as written. Use "- " for bullets and " | " between an action\u2019s title and description. Do not add headings, tables, notes or explanations.'].join('\n');
 function cpTable(){return '| CSAT Group | Comment |\n|---|---|\n'+(CP.rows||[]).map(function(r){return '| '+r.g+' | '+r.c+' |';}).join('\n');}
 function cpFull(){return CP_PROMPT+'\n\nCSAT comments ('+CP.rows.length+'):\n\n'+cpTable();}
 function cpCopyText(t,msg){var done=function(){toast(msg);};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,function(){fallbackCopy(t);done();});else{fallbackCopy(t);done();}}
@@ -3598,16 +3598,28 @@ function renderCp(){var st=$('#cpStat');if(!st)return;var has=!!(CP.rows&&CP.row
   $('#cpPrev').innerHTML='<div class="wtbl-wrap"><table class="wtbl"><thead><tr><th>CSAT Group</th><th>Comment</th></tr></thead><tbody>'+(CP.rows||[]).map(function(r){return '<tr><td class="wk">'+esc(r.g)+'</td><td class="calc">'+esc(r.c)+'</td></tr>';}).join('')+'</tbody></table></div>';}
 /* read Copilot's answer: find the labelled sections, tolerate bold, headings, bullets and numbering */
 var CP_SECS=['HEADLINE','VALUE','FRICTION','ACTIONS','SIGNAL','FOCUS'];
-function cpParse(t){var sec={},curS=null,re=/^[\s#>*_]*\[?\s*(HEADLINE|VALUE|FRICTION|ACTIONS|SIGNAL|FOCUS)\s*\]?[\s*_]*:?[\s*_]*(.*)$/i;
-  String(t||'').split(/\r?\n/).forEach(function(l){var m=l.match(re);if(m&&(/\]/.test(l)||/^[\s#>*_]*(HEADLINE|VALUE|FRICTION|ACTIONS|SIGNAL|FOCUS)[\s*_]*:?/i.test(l))){curS=m[1].toUpperCase();sec[curS]=sec[curS]||[];if(m[2].trim())sec[curS].push(m[2]);return;}if(curS)sec[curS].push(l);});
-  var clean=function(x){return String(x).replace(/\*\*|__/g,'').replace(/^\s*(?:[-*•·–]|\d+[.)])\s*/,'').trim();},items=function(k){return (sec[k]||[]).map(clean).filter(Boolean);};
-  var out={found:Object.keys(sec)};
-  if(sec.HEADLINE)out.head=items('HEADLINE').join(' ');
-  if(sec.VALUE)out.value=items('VALUE').slice(0,6);
-  if(sec.FRICTION)out.friction=items('FRICTION').slice(0,6);
-  if(sec.ACTIONS)out.acts=items('ACTIONS').slice(0,3).map(function(x){var m=x.split(/\s+\|\s+|\s*\|\s*|\s+[–—-]\s+|:\s+/);return {t:(m[0]||'').trim(),b:m.slice(1).join(' ').trim()};});
-  if(sec.SIGNAL)out.signal=items('SIGNAL').join(' ');
-  if(sec.FOCUS)out.focus=items('FOCUS').join(' | ').split(/\s*\|\s*|\s*•\s*|\s*;\s*/).map(function(x){return x.trim();}).filter(Boolean).slice(0,3);
+/* read Copilot's answer. Copilot's copy often arrives as one long line with markdown escapes (\[ \* \|),
+   sometimes twice (a copy with the spaces stripped, then the normal one), so find the labels anywhere in the text */
+function cpParse(t){t=String(t||'').replace(/\\([\[\]|*_#>.\-+()!`])/g,'$1').replace(/\u00a0/g,' ');
+  var L='HEADLINE|VALUE|FRICTION|ACTIONS|SIGNAL|FOCUS',hits=[],m,
+    pats=[new RegExp('\\[\\s*('+L+')\\s*\\]?','gi'),new RegExp('('+L+')\\s*\\]','g'),new RegExp('^[\\s#>*_]*('+L+')[\\s*_]*:','gim')];
+  pats.forEach(function(re){while((m=re.exec(t))){var st=m.index,en=st+m[0].length;if(!hits.some(function(h){return st<h.en&&en>h.st;}))hits.push({st:st,en:en,k:m[1].toUpperCase()});}});
+  hits.sort(function(a,b){return a.st-b.st;});
+  var cand={};hits.forEach(function(h,i){var seg=t.slice(h.en,i+1<hits.length?hits[i+1].st:t.length).replace(/\*\*|__/g,'').replace(/^[\s:*_\]-]+/,'').trim();(cand[h.k]=cand[h.k]||[]).push(seg);});
+  /* where a section appears more than once, use the copy with proper spacing */
+  var spaced=function(x){return (x.match(/ /g)||[]).length/Math.max(1,x.length);},sec={},squashed=[];
+  Object.keys(cand).forEach(function(k){var best=cand[k].reduce(function(a,b){return spaced(b)>=spaced(a)&&b.trim()?b:a;});sec[k]=best;if(best.length>30&&spaced(best)<0.04)squashed.push(k);});
+  var clean=function(x){return String(x).replace(/^\s*(?:[-*•·–]|\d+\s*[.)])\s*/,'').replace(/^[*_\s]+|[*_\s]+$/g,'').trim();};
+  var list=function(x){return String(x).replace(/\r/g,'').replace(/\s+[*•·]\s+/g,'\n').replace(/(^|\s)[-–]\s+/g,'\n').split('\n').map(clean).filter(Boolean);};
+  var acts=function(x){return String(x).replace(/\r/g,'').replace(/(^|\s)\d\s*[.)]\s+/g,'\n').replace(/\s+[*•·]\s+/g,'\n').split('\n').map(clean).filter(Boolean);};
+  var line=function(x){return clean(String(x).replace(/\s*\n\s*/g,' '));};
+  var out={found:Object.keys(sec),squashed:squashed};
+  if(sec.HEADLINE!=null)out.head=line(sec.HEADLINE);
+  if(sec.VALUE!=null)out.value=list(sec.VALUE).slice(0,6);
+  if(sec.FRICTION!=null)out.friction=list(sec.FRICTION).slice(0,6);
+  if(sec.ACTIONS!=null)out.acts=acts(sec.ACTIONS).slice(0,3).map(function(x){var p=x.split(/\s*\|\s*/);if(p.length<2)p=x.split(/\s+[–—-]\s+|:\s+/);return {t:clean(p[0]||''),b:p.slice(1).join(' ').trim()};});
+  if(sec.SIGNAL!=null)out.signal=line(sec.SIGNAL);
+  if(sec.FOCUS!=null)out.focus=String(sec.FOCUS).split(/\s*\|\s*|\n|\s+[•·]\s+|\s*;\s*/).map(clean).filter(Boolean).slice(0,3);
   return out;}
 function cpPreview(){var P=cpParse($('#cpAns').value),box=$('#cpMap');CP.parsed=null;$('#cpApply').disabled=true;
   if(!$('#cpAns').value.trim()){box.innerHTML='';return;}
@@ -3615,6 +3627,7 @@ function cpPreview(){var P=cpParse($('#cpAns').value),box=$('#cpMap');CP.parsed=
   var row=function(k,lab,v){return '<span class="k">'+lab+'</span><span class="v">'+(v==null?'<span class="miss">Missing, left as it is</span>':esc(v))+'</span>';};
   box.innerHTML='<div class="cpmap">'+row('HEADLINE','Sentiment headline',P.head)+row('VALUE','What customers value',P.value&&P.value.join('\n'))+row('FRICTION','Key friction themes',P.friction&&P.friction.join('\n'))+
     row('ACTIONS','Priority actions',P.acts&&P.acts.map(function(a,i){return '0'+(i+1)+' '+a.t+(a.b?' \u2014 '+a.b:'');}).join('\n'))+row('SIGNAL','Weekly signal',P.signal)+row('FOCUS','Customer focus banner',P.focus&&P.focus.join(' \u2022 '))+'</div>';
+  if(P.squashed&&P.squashed.length)box.innerHTML+='<p class="agstat warn">Some sections came through with the spaces missing ('+P.squashed.join(', ').toLowerCase()+'). In Copilot, select the answer text and copy it (Ctrl+C) instead of using its copy button.</p>';
   CP.parsed=P;$('#cpApply').disabled=false;}
 function cpApply(){var P=CP.parsed;if(!P)return;var c=cur.csat=cur.csat||{},n=0;
   if(P.head!=null){c.head=P.head;n++;}if(P.value){c.value=P.value.join('\n');n++;}if(P.friction){c.friction=P.friction.join('\n');n++;}
