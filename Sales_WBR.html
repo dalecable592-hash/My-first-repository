@@ -751,6 +751,20 @@ table.cut td.n,table.cut th.n{text-align:right}
 .cpprev table.wtbl{min-width:0}.cpprev td{white-space:normal!important}
 .cpmap{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;font-size:13px;margin-top:10px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .cpmap .k{font-weight:600;color:var(--p-ink)}.cpmap .v{white-space:pre-line}.cpmap .miss{color:var(--r);font-style:italic}
+/* data source links under each section heading */
+.srcrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:-4px 0 12px;font-size:12.5px}
+.srcrow .srclab{font-weight:600;color:var(--muted);letter-spacing:.02em}
+.srcchip{display:inline-flex;align-items:center;gap:2px;background:var(--p-soft);border:1px solid var(--p-line);border-radius:99px;padding:2px 4px 2px 10px}
+.srcchip a{color:var(--p);font-weight:600;text-decoration:none;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srcchip a:hover{text-decoration:underline}
+.srcchip button{border:0;background:none;color:var(--muted);font-size:12px;padding:0 5px;line-height:1.4;border-radius:99px}
+.srcchip button:hover{background:#fff;color:var(--p)}
+.srcadd{border:1px dashed var(--p-line);background:none;color:var(--p);border-radius:99px;padding:2px 10px;font-size:12.5px}
+.srcadd:hover{background:var(--p-soft)}
+.srcform{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%}
+.srcform input.in{padding:5px 9px;font-size:13px}
+.srcform input[data-sf="label"]{flex:0 1 220px}.srcform input[data-sf="url"]{flex:1 1 320px}
+.srcnone{color:var(--muted);font-style:italic}
 </style>
 </head>
 <body>
@@ -4034,6 +4048,33 @@ function howtoClose(){$('#howtoOv').hidden=true;$('#howtoFr').srcdoc='';}
 $('#howtoBtn').addEventListener('click',howtoOpen);$('#howtoX').addEventListener('click',howtoClose);
 window.addEventListener('message',function(e){if(e.data==='wbr-howto-close')howtoClose();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#howtoOv').hidden)howtoClose();});
+
+/* ---- data source links: one or more links under each section heading, saved in the pack ---- */
+var SRC_CARDS=['kpiCard','vocCard','qaCard','errCard','vcCard','agentCard','ahtCard','cmpCard','lmsCard','convCard','discCard','qamCard','ctcCard','qaiCard','aplCard','ptmCard','slocCard','histCard'];
+function srcList(id){store.meta.sources=store.meta.sources||{};return store.meta.sources[id]||[];}
+function srcUrl(u){u=String(u||'').trim();if(!u)return null;if(/^(javascript|data|vbscript):/i.test(u))return null;
+  if(/^[a-z]:\\|^\\\\/i.test(u))return 'file:///'+u.replace(/\\/g,'/');if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;return u;}
+function srcLabel(o){if(o.label)return o.label;try{var h=new URL(o.url);return h.hostname.replace(/^www\./,'')+(h.pathname&&h.pathname!=='/'?h.pathname.split('/').filter(Boolean).slice(-1)[0].slice(0,40).replace(/^/,' / '):'');}catch(e){return o.url;}}
+function renderSrc(id,editIdx){var card=document.getElementById(id);if(!card)return;var row=card.querySelector('.srcrow');
+  if(!row){row=document.createElement('div');row.className='srcrow';row.dataset.card=id;var hr=card.querySelector('.head-row');if(hr)hr.parentNode.insertBefore(row,hr.nextSibling);else card.insertBefore(row,card.firstChild.nextSibling);}
+  var L=srcList(id),h='<span class="srclab">Data source</span>';
+  L.forEach(function(o,i){if(i===editIdx)return;h+='<span class="srcchip"><a href="'+esc(o.url)+'" target="_blank" rel="noopener noreferrer" title="'+esc(o.url)+'">'+esc(srcLabel(o))+' \u2197</a><button type="button" data-srcedit="'+i+'" title="Edit link">\u270e</button><button type="button" data-srcdel="'+i+'" title="Remove link">\u00d7</button></span>';});
+  if(editIdx!=null){var o=L[editIdx]||{label:'',url:''};h+='<span class="srcform"><input class="in" data-sf="label" placeholder="Name (optional), e.g. Tableau \u2013 Discount Checking" value="'+esc(o.label||'')+'"><input class="in" data-sf="url" placeholder="Paste the link, e.g. https://\u2026" value="'+esc(o.url||'')+'"><button type="button" class="btn sm primary" data-srcsave="'+editIdx+'">Save link</button><button type="button" class="btn sm" data-srccancel="1">Cancel</button></span>';}
+  else{if(!L.length)h+='<span class="srcnone">None yet</span>';h+='<button type="button" class="srcadd" data-srcadd="1">+ Add link</button>';}
+  row.innerHTML=h;if(editIdx!=null){var u=row.querySelector(L[editIdx]&&L[editIdx].url?'[data-sf="label"]':'[data-sf="url"]');if(u)u.focus();}}
+function renderSources(){SRC_CARDS.forEach(function(id){renderSrc(id);});}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.srcrow button');if(!b)return;var row=b.closest('.srcrow'),id=row.dataset.card,L=srcList(id),d=b.dataset;e.preventDefault();
+  if(d.srcadd)renderSrc(id,L.length);
+  else if(d.srcedit!=null)renderSrc(id,+d.srcedit);
+  else if(d.srccancel)renderSrc(id);
+  else if(d.srcdel!=null){if(!confirm('Remove this link?'))return;L.splice(+d.srcdel,1);store.meta.sources[id]=L;if(!L.length)delete store.meta.sources[id];markDirty();renderSrc(id);}
+  else if(d.srcsave!=null){var url=srcUrl(row.querySelector('[data-sf="url"]').value),lab=row.querySelector('[data-sf="label"]').value.trim();
+    if(!url){toast('Paste a web link (https://\u2026) or a network path.');row.querySelector('[data-sf="url"]').focus();return;}
+    L=L.slice();L[+d.srcsave]={label:lab,url:url};store.meta.sources[id]=L;markDirty();renderSrc(id);toast('Link saved. It opens in a new tab.');}});
+document.addEventListener('keydown',function(e){var t=e.target;if(!t||!t.dataset||!t.dataset.sf)return;var row=t.closest('.srcrow');
+  if(e.key==='Enter'){e.preventDefault();var sv=row.querySelector('[data-srcsave]');if(sv)sv.click();}else if(e.key==='Escape'){e.stopPropagation();renderSrc(row.dataset.card);}});
+/* typing in the link boxes shouldn't mark other fields or trigger the section's own handlers */
+document.addEventListener('input',function(e){if(e.target&&e.target.dataset&&e.target.dataset.sf)e.stopPropagation();},true);
 function fillExtra(){
   $$('[data-x]').forEach(function(el){var v=getPath(cur,el.dataset.x);if(el.tagName==='SELECT')el.value=v||'neg';else el.value=v==null?'':v;});
   aplNaSync();renderAgents();updateCauseList();renderWeekTables();renderCohortGrid();renderCauseGrid();renderQai();$$('.cwk').forEach(function(el){el.textContent=fmtXl(cur.week);});updateChecks();
@@ -4147,7 +4188,7 @@ function toast(msg){var t=$('#toast');t.textContent=msg;t.classList.add('show');
 
 /* ---------- entry rendering ---------- */
 function renderAll(){
-  renderWeekPick(); renderForm(); renderHist(); renderMeta(); renderCus(); updateStatus();
+  renderWeekPick(); renderForm(); renderHist(); renderMeta(); renderCus(); renderSources(); updateStatus();
 }
 function renderWeekPick(){
   var last=store.weeks[store.weeks.length-1];
