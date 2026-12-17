@@ -3524,14 +3524,14 @@ function cpTransform(grid){var hi=-1,C={};
     var g=H.findIndex(function(h){return /csat ?group|satisfaction|sentiment|^group$|rating/.test(h);}),c=H.findIndex(function(h){return /comment|verbatim|feedback/.test(h);});
     if(g>-1&&c>-1){hi=i;C={g:g,c:c,a:H.findIndex(function(h){return /^agent|advisor|adviser/.test(h);})};break;}}
   if(hi<0)return {err:'Couldn\u2019t find the CSAT Group and Comment columns. Copy the sheet including its header row.'};
-  var lastA='',lastG='',out=[],n=0,cnt={Satisfied:0,Neutral:0,Dissatisfied:0},blankG=0;
+  var lastA='',lastG='',out=[],n=0,cnt={Satisfied:0,Neutral:0,Dissatisfied:0},all={Satisfied:0,Neutral:0,Dissatisfied:0},blankG=0;
   grid.slice(hi+1).forEach(function(r){if(!r||!r.some(function(x){return String(x||'').trim();}))return;
     var a=C.a>-1?cpClean(r[C.a]):'',g=cpClean(r[C.g]),c=cpClean(r[C.c]);
     if(a)lastA=a;if(g)lastG=g;else g=lastG;
     if(/total/i.test(a)&&!c)return;n++;
-    var gn=/dis/i.test(g)?'Dissatisfied':/neut/i.test(g)?'Neutral':/sat/i.test(g)?'Satisfied':g;if(!gn)blankG++;
+    var gn=/dis/i.test(g)?'Dissatisfied':/neut/i.test(g)?'Neutral':/sat/i.test(g)?'Satisfied':g;if(!gn)blankG++;if(all[gn]!=null)all[gn]++;
     if(cpEmpty(c))return;if(cnt[gn]!=null)cnt[gn]++;out.push({g:gn||'Unknown',c:c.replace(/\|/g,'/')});});
-  return {rows:out,n:n,cnt:cnt,blankG:blankG};}
+  return {rows:out,n:n,cnt:cnt,all:all,blankG:blankG};}
 /* text (paste / CSV) → grid */
 function cpGridText(t){return String(t||'').replace(/^\ufeff/,'').split(/\r?\n/).map(function(l){return l.indexOf('\t')>-1?l.split('\t'):splitCsv(l);});}
 /* .xlsx → grid of the first sheet, with merged ranges filled from their top-left cell */
@@ -3588,7 +3588,7 @@ function renderCp(){var st=$('#cpStat');if(!st)return;var has=!!(CP.rows&&CP.row
   ['#cpShow','#cpCsv','#cpClear'].forEach(function(id){$(id).hidden=!CP.rows;});$('#cpCopy').disabled=!has;
   if(!CP.rows){st.className='agstat';st.textContent='No CSAT extract added yet.';$('#cpLen').textContent='';$('#cpPrev').hidden=true;return;}
   var I=CP.info||{},c=I.cnt||{};st.className='agstat'+(has?' ok':' warn');
-  st.textContent=has?'\u2713 '+CP.rows.length+' comments from '+(I.n||0)+' surveys'+(CP.file?' in '+CP.file:'')+' · '+c.Satisfied+' Satisfied, '+c.Neutral+' Neutral, '+c.Dissatisfied+' Dissatisfied'+(I.blankG?' · '+I.blankG+' rows had no CSAT Group':''):'No comments found in this extract.';
+  var A=I.all||{};st.textContent=(has?'\u2713 ':'')+(I.n||0)+' surveys'+(CP.file?' in '+CP.file:'')+': '+A.Satisfied+' Satisfied, '+A.Neutral+' Neutral, '+A.Dissatisfied+' Dissatisfied · '+(has?CP.rows.length+' with a comment ('+c.Satisfied+' Satisfied, '+c.Neutral+' Neutral, '+c.Dissatisfied+' Dissatisfied) go to Copilot':'none have a comment')+(I.blankG?' · '+I.blankG+' rows had no CSAT Group':'');
   var len=has?cpFull().length:0;$('#cpLen').className='agstat'+(len>15000?' warn':'');
   $('#cpLen').textContent=has?(len>15000?'The prompt is '+len.toLocaleString('en-GB')+' characters, which may be too long to paste into Copilot. Use "Copy prompt only", then attach the table with "Download table (CSV)".':'Prompt and table: '+len.toLocaleString('en-GB')+' characters.'):'';
   $('#cpPrev').innerHTML='<div class="wtbl-wrap"><table class="wtbl"><thead><tr><th>CSAT Group</th><th>Comment</th></tr></thead><tbody>'+(CP.rows||[]).map(function(r){return '<tr><td class="wk">'+esc(r.g)+'</td><td class="calc">'+esc(r.c)+'</td></tr>';}).join('')+'</tbody></table></div>';}
