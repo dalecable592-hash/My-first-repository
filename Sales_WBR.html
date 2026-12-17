@@ -885,7 +885,7 @@ table.cut td.n,table.cut th.n{text-align:right}
         <h3>1 · Agent lookup</h3>
         <p class="hint" style="margin:0">Three columns: <b>ID</b>, <b>AHT group</b> (BAU or Gradbay) and <b>Conversions group</b> (e.g. BAU, Gradbay, Onboarding Revolution). Copy the table in Excel and paste it here, or drop or choose a CSV. Uploading a new lookup replaces the old one.</p>
         <textarea class="dropz" id="lkpDrop" rows="2" style="margin-top:8px" placeholder="Paste the lookup table here (Ctrl+V), or drop a CSV file"></textarea>
-        <div class="agrow"><label class="btn sm" style="cursor:pointer">Choose lookup file<input type="file" id="lkpFile" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden></label>
+        <div class="agrow"><label class="btn sm" style="cursor:pointer">Choose lookup file<input type="file" id="lkpFile" accept=".xlsx,.xlsm,.csv,.txt,.tsv,text/csv,text/plain" hidden></label>
           <button type="button" class="btn sm" id="lkpView">View lookup</button><button type="button" class="btn sm" id="lkpDl">Download lookup (CSV)</button><button type="button" class="btn sm danger" id="lkpClear">Clear lookup</button></div>
         <div class="agstat" id="lkpStat"></div>
         <div class="lkpview" id="lkpTbl" hidden></div>
@@ -895,9 +895,9 @@ table.cut td.n,table.cut th.n{text-align:right}
         <p class="hint" style="margin:0">Upload the agent report once for <b>Staysure</b> and once for <b>Avanti</b>. It reads <b>CTALKID</b>, <b>Agent</b>, <b>Calls Handled</b>, <b>AHT (secs)</b>, <b>Quote Count (Price Viewed)</b> and <b>Sale Count</b>, and works everything out from the counts: AHT = Σ(AHT × calls) ÷ Σ calls · CTQ = quotes ÷ calls · QTS = sales ÷ quotes · CTS = sales ÷ calls.</p>
         <div class="two-col" style="margin-top:10px">
           <div><div class="dhead">Staysure file</div><textarea class="dropz" id="agDrop-sts" rows="2" placeholder="Paste or drop the Staysure agent report"></textarea>
-            <label class="btn sm" style="cursor:pointer">Choose Staysure file<input type="file" id="agFile-sts" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden></label><div class="agstat" id="agStat-sts"></div></div>
+            <label class="btn sm" style="cursor:pointer">Choose Staysure file<input type="file" id="agFile-sts" accept=".xlsx,.xlsm,.csv,.txt,.tsv,text/csv,text/plain" hidden></label><div class="agstat" id="agStat-sts"></div></div>
           <div><div class="dhead">Avanti file</div><textarea class="dropz" id="agDrop-avt" rows="2" placeholder="Paste or drop the Avanti agent report"></textarea>
-            <label class="btn sm" style="cursor:pointer">Choose Avanti file<input type="file" id="agFile-avt" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden></label><div class="agstat" id="agStat-avt"></div></div>
+            <label class="btn sm" style="cursor:pointer">Choose Avanti file<input type="file" id="agFile-avt" accept=".xlsx,.xlsm,.csv,.txt,.tsv,text/csv,text/plain" hidden></label><div class="agstat" id="agStat-avt"></div></div>
         </div>
         <div class="agrow"><button type="button" class="btn sm" id="agUnm" hidden>Agents not in the lookup</button><button type="button" class="btn sm danger" id="agClear">Clear this week's files</button></div>
         <div class="agstat" id="agStat"></div>
@@ -3725,7 +3725,18 @@ document.addEventListener('input',function(e){var t=e.target;if(t&&t.dataset&&(/
 /* ---- Agent data: lookup (saved in the file) + weekly agent upload → AHT RAG split and conversions cohorts ---- */
 function agLookup(){store.lookup=store.lookup||{};var L=store.lookup;L.rows=L.rows||{};L.ignore=L.ignore||{};return L;}
 function agKey(id){return String(id==null?'':id).trim().toLowerCase();}
-function agRows(text){return String(text||'').replace(/^﻿/,'').split(/\r?\n/).filter(function(l){return l.replace(/[\t,;"\s]/g,'');}).map(function(l){return (l.indexOf('\t')>-1?l.split('\t'):splitCsv(l)).map(function(c){return String(c==null?'':c).trim();});});}
+function agRows(text){var clean=function(c){return String(c==null?'':c).replace(/[\r\n]+/g,' ').replace(/\s+/g,' ').trim();};
+  if(Array.isArray(text))return text.map(function(r){return (r||[]).map(clean);}).filter(function(r){return r.some(function(c){return c;});});
+  var t=String(text||'').replace(/^\ufeff/,''),head=t.split(/\r?\n/).slice(0,8).join('\n'),d=head.indexOf('\t')>-1?'\t':(head.split(';').length>head.split(',').length?';':',');
+  var rows=[],row=[],c='',q=false;
+  for(var i=0;i<t.length;i++){var ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++;}else q=false;}else c+=ch;}
+    else if(ch==='"'&&c==='')q=true;
+    else if(ch===d){row.push(c);c='';}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(c);rows.push(row);row=[];c='';}
+    else c+=ch;}
+  if(c!==''||row.length){row.push(c);rows.push(row);}
+  return rows.map(function(r){return r.map(clean);}).filter(function(r){return r.some(function(c){return c;});});}
 function agSecs(v){var t=String(v==null?'':v).trim();if(!t)return null;var m=t.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);if(m)return m[3]!=null?(+m[1])*3600+(+m[2])*60+(+m[3]):(+m[1])*60+(+m[2]);var c=numCell(t);return c?c.n:null;}
 function agNum(v){var c=numCell(v);return c?c.n:null;}
 function agHead(row,tests){var H=row.map(function(h){return h.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();}),out={},used={};
@@ -3741,7 +3752,7 @@ function parseLookup(text){var R=agRows(text);if(!R.length)return {err:'Nothing 
 function agPick(H,tests,used){for(var t=0;t<tests.length;t++){for(var j=0;j<H.length;j++){if(!used[j]&&H[j]&&tests[t].test(H[j])&&!(tests.not&&tests.not.test(H[j]))){used[j]=1;return j;}}}return null;}
 /* the Inbound Sales agent report: Agent, CTALKID, Calls Handled, AHT (secs), Quote Count (Price Viewed), Sale Count … */
 function parseDump(text){var R=agRows(text);if(!R.length)return {err:'Nothing to read. Copy the whole table including the header row.'};
-  var hi=0;for(var i=0;i<Math.min(R.length,6);i++){if(R[i].some(function(c){return /calls? handled|aht|sale count/i.test(c);})){hi=i;break;}}
+  var hi=0,hs=-1;for(var i=0;i<Math.min(R.length,40);i++){var sc=R[i].filter(function(c){return /calls? handled|^aht|sale count|ctalk|quote count/i.test(c);}).length;if(sc>hs){hs=sc;hi=i;}if(sc>=3)break;}
   var first=R[hi],hasHead=first.filter(function(c){return agNum(c)==null&&agSecs(c)==null&&c;}).length>=2,C,used={};
   if(hasHead){var H=first.map(function(h){return h.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();});
     C={calls:agPick(H,[/^calls handled$/,/^calls handled/,/^calls$/,/^call volume/,/handled/],used),
@@ -3754,7 +3765,7 @@ function parseDump(text){var R=agRows(text);if(!R.length)return {err:'Nothing to
   else C={id:0,calls:1,aht:2,quotes:null,sales:3};
   if(C.id==null&&C.name!=null){C.id=C.name;C.name=null;}
   var miss=[];if(C.id==null)miss.push('ID (CTALKID)');if(C.calls==null)miss.push('Calls Handled');if(C.aht==null)miss.push('AHT (secs)');if(C.sales==null)miss.push('Sale Count');
-  if(miss.length)return {err:'Couldn’t find these columns: '+miss.join(', ')+'. Copy the table including its header row.'};
+  if(miss.length)return {err:'Couldn’t find these columns: '+miss.join(', ')+'. Headers found: '+(first.filter(Boolean).slice(0,12).join(', ')||'none')+'.'};
   var rows=[],skipped=0;(hasHead?R.slice(hi+1):R).forEach(function(r){var id=String(r[C.id]||'').trim();if(!id||/total/i.test(id)||(C.name!=null&&/total/i.test(r[C.name]||''))){skipped++;return;}
     var o={id:id,calls:agNum(r[C.calls]),aht:agSecs(r[C.aht]),sales:agNum(r[C.sales])};if(C.quotes!=null)o.quotes=agNum(r[C.quotes]);
     if(C.name!=null&&r[C.name]&&r[C.name]!==id)o.name=String(r[C.name]).trim();if(C.team!=null&&r[C.team])o.team=String(r[C.team]).trim();
@@ -3844,9 +3855,12 @@ function agLoadDump(brand,text,file){var P=parseDump(text);if(P.err){toast(P.err
 function agWireDrop(ta,inp,fn){var go=function(text,name){ta.value='';ta.blur();fn(text,name);};
   ta.addEventListener('paste',function(e){var t=(e.clipboardData||window.clipboardData).getData('text');if(t){e.preventDefault();go(t,'');}});
   ta.addEventListener('dragover',function(e){e.preventDefault();ta.classList.add('over');});ta.addEventListener('dragleave',function(){ta.classList.remove('over');});
-  ta.addEventListener('drop',function(e){e.preventDefault();ta.classList.remove('over');var f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f){var r=new FileReader();r.onload=function(){go(String(r.result||''),f.name);};r.readAsText(f);}else{var t=e.dataTransfer.getData('text');if(t)go(t,'');}});
+  var readF=function(f){if(!f)return;if(/\.xls$/i.test(f.name)){toast('Save it as .xlsx or CSV first, or copy and paste the sheet.');return;}var r=new FileReader(),xl=/\.xls[xm]$/i.test(f.name);
+    r.onload=function(){if(xl)cpGridXlsx(r.result).then(function(g){go(g,f.name);},function(e){toast('Couldn\u2019t read that Excel file: '+e.message);});else go(String(r.result||''),f.name);};
+    if(xl)r.readAsArrayBuffer(f);else r.readAsText(f);};
+  ta.addEventListener('drop',function(e){e.preventDefault();ta.classList.remove('over');var f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)readF(f);else{var t=e.dataTransfer.getData('text');if(t)go(t,'');}});
   ta.addEventListener('input',function(e){e.stopPropagation();},true);
-  inp.addEventListener('change',function(){var f=inp.files&&inp.files[0];inp.value='';if(!f)return;var r=new FileReader();r.onload=function(){go(String(r.result||''),f.name);};r.readAsText(f);});}
+  inp.addEventListener('change',function(){var f=inp.files&&inp.files[0];inp.value='';readF(f);});}
 agWireDrop($('#lkpDrop'),$('#lkpFile'),agLoadLookup);
 agWireDrop($('#agDrop-sts'),$('#agFile-sts'),function(t,f){agLoadDump('sts',t,f);});
 agWireDrop($('#agDrop-avt'),$('#agFile-avt'),function(t,f){agLoadDump('avt',t,f);});
