@@ -743,6 +743,14 @@ table.cut td.n,table.cut th.n{text-align:right}
 #unmModal td input.in{padding:5px 8px;font-size:13px;min-width:130px}
 #unmModal tr.ign td{opacity:.5}
 .lkpview{max-height:300px;overflow:auto;margin-top:8px}
+/* CSAT comments → Copilot */
+.cpbox{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:4px 0 14px;background:var(--field)}
+.cpbox h3{margin:0 0 4px;font-size:15px;color:var(--p-ink)}
+.cpstep{margin-top:12px}.cpstep b.n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--p);color:#fff;font-size:12px;margin-right:6px}
+.cpprev{max-height:220px;overflow:auto;margin-top:8px}
+.cpprev table.wtbl{min-width:0}.cpprev td{white-space:normal!important}
+.cpmap{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;font-size:13px;margin-top:10px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.cpmap .k{font-weight:600;color:var(--p-ink)}.cpmap .v{white-space:pre-line}.cpmap .miss{color:var(--r);font-style:italic}
 </style>
 </head>
 <body>
@@ -802,6 +810,23 @@ table.cut td.n,table.cut th.n{text-align:right}
       <div class="wtbl-wrap" style="max-height:300px"><table class="wtbl"><thead><tr><th>Week</th><th>Average score %</th><th>Responses</th><th>Satisfied</th><th>Neutral</th><th>Dissatisfied</th><th>Split</th><th>Dissatisfied WoW</th></tr></thead><tbody id="csatRows"></tbody></table></div>
       <p class="hint" style="margin:8px 0 0">Average score uses the CSAT KPI when left blank (shown greyed out).</p>
       <div id="csatIllus"></div>
+      <div class="cpbox">
+        <h3>Customer comments → Copilot</h3>
+        <p class="hint" style="margin:0">Turns the CSAT extract into a clean CSAT Group / Comment table, gives you a Copilot prompt, then fills the slide from Copilot's answer. The comments stay on your computer and aren't saved in the pack.</p>
+        <div class="cpstep"><b class="n">1</b><b>Add the CSAT extract</b> <span class="hint" style="margin:0">· copy the sheet in Excel and paste it here, or drop or choose the Excel (.xlsx) or CSV file. Merged Agent and CSAT Group cells are filled down for you.</span></div>
+        <textarea class="dropz" id="cpDrop" rows="2" style="margin-top:8px" placeholder="Paste the CSAT extract here (Ctrl+V), or drop the Excel / CSV file"></textarea>
+        <div class="agrow"><label class="btn sm" style="cursor:pointer">Choose Excel or CSV file<input type="file" id="cpFile" accept=".xlsx,.xlsm,.csv,.txt,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" hidden></label>
+          <button type="button" class="btn sm" id="cpShow" hidden>Show table</button><button type="button" class="btn sm" id="cpCsv" hidden>Download table (CSV)</button><button type="button" class="btn sm danger" id="cpClear" hidden>Clear</button></div>
+        <div class="agstat" id="cpStat"></div>
+        <div class="cpprev" id="cpPrev" hidden></div>
+        <div class="cpstep"><b class="n">2</b><b>Ask Copilot</b> <span class="hint" style="margin:0">· copies the prompt with the table inside it. Paste it into Copilot.</span></div>
+        <div class="agrow"><button type="button" class="btn sm primary" id="cpCopy" disabled>Copy for Copilot</button><button type="button" class="btn sm" id="cpCopyP">Copy prompt only</button></div>
+        <div class="agstat" id="cpLen"></div>
+        <div class="cpstep"><b class="n">3</b><b>Paste Copilot's answer</b> <span class="hint" style="margin:0">· copy Copilot's whole reply and paste it here. Check the preview, then click Apply.</span></div>
+        <textarea class="in" id="cpAns" rows="5" style="margin-top:8px;font-size:13px" placeholder="Paste Copilot's answer here"></textarea>
+        <div id="cpMap"></div>
+        <div class="agrow"><button type="button" class="btn sm primary" id="cpApply" disabled>Apply to the CSAT slide</button></div>
+      </div>
       <div class="sub-h">Slide content · week commencing <span class="cwk"></span></div>
       <div class="minis" id="vocMinis"></div>
       <label class="f">Sentiment headline <span style="font-weight:400">(leave blank and it's written for you)</span><input class="in" data-x="csat.head" id="csatHead"></label>
@@ -3488,6 +3513,131 @@ $('#unmSave').addEventListener('click',function(){var L=agLookup(),list=agShowUn
     if(ig){L.ignore[k]=r.id;ign++;}else if(a||c){L.rows[k]={id:r.id,aht:a,conv:c};added++;}else left++;});
   $('#unmModal').hidden=true;agRecalc((added?added+' added to the lookup':'')+(added&&ign?', ':'')+(ign?ign+' ignored':'')+(left?((added||ign)?'. ':'')+left+' still not mapped':'')||'Nothing changed');
   if(!$('#lkpTbl').hidden)renderLookupTbl();});
+
+/* ---- CSAT comments → Copilot: transform the extract, build the prompt, read the answer back ---- */
+var CP={rows:null,file:'',parsed:null};
+function cpClean(t){return String(t==null?'':t).replace(/[\r\n\t]+/g,' ').replace(/\s{2,}/g,' ').trim();}
+function cpEmpty(t){return !t||/^(n\/?a|na|none|nil|null|-+|\.+|no comments?|no comment given)$/i.test(t);}
+/* grid → [{g,c}] : fill Agent and CSAT Group down (merged cells), keep rows with a comment */
+function cpTransform(grid){var hi=-1,C={};
+  for(var i=0;i<Math.min(grid.length,10);i++){var H=grid[i].map(function(h){return String(h||'').toLowerCase().trim();});
+    var g=H.findIndex(function(h){return /csat ?group|satisfaction|sentiment|^group$|rating/.test(h);}),c=H.findIndex(function(h){return /comment|verbatim|feedback/.test(h);});
+    if(g>-1&&c>-1){hi=i;C={g:g,c:c,a:H.findIndex(function(h){return /^agent|advisor|adviser/.test(h);})};break;}}
+  if(hi<0)return {err:'Couldn\u2019t find the CSAT Group and Comment columns. Copy the sheet including its header row.'};
+  var lastA='',lastG='',out=[],n=0,cnt={Satisfied:0,Neutral:0,Dissatisfied:0},blankG=0;
+  grid.slice(hi+1).forEach(function(r){if(!r||!r.some(function(x){return String(x||'').trim();}))return;
+    var a=C.a>-1?cpClean(r[C.a]):'',g=cpClean(r[C.g]),c=cpClean(r[C.c]);
+    if(a)lastA=a;if(g)lastG=g;else g=lastG;
+    if(/total/i.test(a)&&!c)return;n++;
+    var gn=/dis/i.test(g)?'Dissatisfied':/neut/i.test(g)?'Neutral':/sat/i.test(g)?'Satisfied':g;if(!gn)blankG++;
+    if(cpEmpty(c))return;if(cnt[gn]!=null)cnt[gn]++;out.push({g:gn||'Unknown',c:c.replace(/\|/g,'/')});});
+  return {rows:out,n:n,cnt:cnt,blankG:blankG};}
+/* text (paste / CSV) → grid */
+function cpGridText(t){return String(t||'').replace(/^\ufeff/,'').split(/\r?\n/).map(function(l){return l.indexOf('\t')>-1?l.split('\t'):splitCsv(l);});}
+/* .xlsx → grid of the first sheet, with merged ranges filled from their top-left cell */
+function cpGridXlsx(buf){if(typeof JSZip==='undefined')return Promise.reject(new Error('Excel reading isn\u2019t available in this browser'));
+  return JSZip.loadAsync(buf).then(function(z){var P=new DOMParser(),rd=function(f){var e=z.file(f);return e?e.async('string'):Promise.resolve(null);};
+    return Promise.all([rd('xl/workbook.xml'),rd('xl/_rels/workbook.xml.rels'),rd('xl/sharedStrings.xml')]).then(function(r){
+      var sheet='xl/worksheets/sheet1.xml';
+      if(r[0]&&r[1]){var wb=P.parseFromString(r[0],'application/xml'),rel=P.parseFromString(r[1],'application/xml'),s1=wb.getElementsByTagName('sheet')[0];
+        if(s1){var rid=s1.getAttribute('r:id')||s1.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+          Array.prototype.forEach.call(rel.getElementsByTagName('Relationship'),function(x){if(x.getAttribute('Id')===rid){var t=x.getAttribute('Target');sheet=t.charAt(0)==='/'?t.slice(1):'xl/'+t.replace(/^\.\//,'');}});}}
+      var ss=[];if(r[2]){var sx=P.parseFromString(r[2],'application/xml');Array.prototype.forEach.call(sx.getElementsByTagName('si'),function(si){ss.push(Array.prototype.map.call(si.getElementsByTagName('t'),function(t){return t.textContent;}).join(''));});}
+      return rd(sheet).then(function(xml){if(!xml)throw new Error('The workbook has no readable sheet');var d=P.parseFromString(xml,'application/xml'),grid=[];
+        var col=function(ref){var m=ref.match(/^([A-Z]+)(\d+)$/),n=0;for(var i=0;i<m[1].length;i++)n=n*26+m[1].charCodeAt(i)-64;return [+m[2]-1,n-1];};
+        Array.prototype.forEach.call(d.getElementsByTagName('c'),function(c){var rc=col(c.getAttribute('r')),t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0],val='';
+          if(t==='s'&&v)val=ss[+v.textContent]||'';else if(t==='inlineStr'){val=Array.prototype.map.call(c.getElementsByTagName('t'),function(x){return x.textContent;}).join('');}else if(v)val=v.textContent;
+          (grid[rc[0]]=grid[rc[0]]||[])[rc[1]]=val;});
+        Array.prototype.forEach.call(d.getElementsByTagName('mergeCell'),function(m){var pr=m.getAttribute('ref').split(':');if(pr.length<2)return;var a=col(pr[0]),b=col(pr[1]),v=(grid[a[0]]||[])[a[1]];
+          if(v==null||v==='')return;for(var y=a[0];y<=b[0];y++)for(var x=a[1];x<=b[1];x++){grid[y]=grid[y]||[];if(grid[y][x]==null||grid[y][x]==='')grid[y][x]=v;}});
+        for(var i=0;i<grid.length;i++){grid[i]=grid[i]||[];for(var j=0;j<grid[i].length;j++)if(grid[i][j]==null)grid[i][j]='';}
+        return grid;});});});}
+function cpLoad(grid,file){var T=cpTransform(grid);if(T.err){toast(T.err);return;}
+  CP.rows=T.rows;CP.file=file||'';CP.info=T;renderCp();toast(T.rows.length+' comments ready for Copilot');}
+var CP_PROMPT=['You are analysing customer satisfaction (CSAT) survey comments for a travel insurance sales team (Staysure and Avanti). The table below has one row per survey: the CSAT Group (Satisfied, Neutral or Dissatisfied) and the customer\u2019s comment.',
+'',
+'Read every comment and write a summary for a weekly business review slide. Base every point only on what customers actually said. Use plain British English. Do not name customers, agents or policy numbers.',
+'',
+'Reply in EXACTLY this format, using these section labels in square brackets, in this order, with nothing before or after it:',
+'',
+'[HEADLINE]',
+'One sentence (up to 14 words) summing up customer sentiment this week.',
+'',
+'[VALUE]',
+'- Up to 6 bullet points: what customers value most, most mentioned first. Up to 8 words each.',
+'',
+'[FRICTION]',
+'- Up to 6 bullet points: the main complaints or friction themes, most mentioned first. Up to 8 words each.',
+'',
+'[ACTIONS]',
+'1. Short title (up to 4 words) | What will be done (up to 15 words)',
+'2. Short title (up to 4 words) | What will be done (up to 15 words)',
+'3. Short title (up to 4 words) | What will be done (up to 15 words)',
+'',
+'[SIGNAL]',
+'One sentence, under 110 characters, giving the key signal for the week.',
+'',
+'[FOCUS]',
+'Three short phrases (up to 4 words each) separated by " | ".',
+'',
+'Rules: keep the labels exactly as written. Use "- " for bullets and " | " between an action\u2019s title and description. Do not add headings, tables, notes or explanations.'].join('\n');
+function cpTable(){return '| CSAT Group | Comment |\n|---|---|\n'+(CP.rows||[]).map(function(r){return '| '+r.g+' | '+r.c+' |';}).join('\n');}
+function cpFull(){return CP_PROMPT+'\n\nCSAT comments ('+CP.rows.length+'):\n\n'+cpTable();}
+function cpCopyText(t,msg){var done=function(){toast(msg);};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,function(){fallbackCopy(t);done();});else{fallbackCopy(t);done();}}
+function renderCp(){var st=$('#cpStat');if(!st)return;var has=!!(CP.rows&&CP.rows.length);
+  ['#cpShow','#cpCsv','#cpClear'].forEach(function(id){$(id).hidden=!CP.rows;});$('#cpCopy').disabled=!has;
+  if(!CP.rows){st.className='agstat';st.textContent='No CSAT extract added yet.';$('#cpLen').textContent='';$('#cpPrev').hidden=true;return;}
+  var I=CP.info||{},c=I.cnt||{};st.className='agstat'+(has?' ok':' warn');
+  st.textContent=has?'\u2713 '+CP.rows.length+' comments from '+(I.n||0)+' surveys'+(CP.file?' in '+CP.file:'')+' · '+c.Satisfied+' Satisfied, '+c.Neutral+' Neutral, '+c.Dissatisfied+' Dissatisfied'+(I.blankG?' · '+I.blankG+' rows had no CSAT Group':''):'No comments found in this extract.';
+  var len=has?cpFull().length:0;$('#cpLen').className='agstat'+(len>15000?' warn':'');
+  $('#cpLen').textContent=has?(len>15000?'The prompt is '+len.toLocaleString('en-GB')+' characters, which may be too long to paste into Copilot. Use "Copy prompt only", then attach the table with "Download table (CSV)".':'Prompt and table: '+len.toLocaleString('en-GB')+' characters.'):'';
+  $('#cpPrev').innerHTML='<div class="wtbl-wrap"><table class="wtbl"><thead><tr><th>CSAT Group</th><th>Comment</th></tr></thead><tbody>'+(CP.rows||[]).map(function(r){return '<tr><td class="wk">'+esc(r.g)+'</td><td class="calc">'+esc(r.c)+'</td></tr>';}).join('')+'</tbody></table></div>';}
+/* read Copilot's answer: find the labelled sections, tolerate bold, headings, bullets and numbering */
+var CP_SECS=['HEADLINE','VALUE','FRICTION','ACTIONS','SIGNAL','FOCUS'];
+function cpParse(t){var sec={},curS=null,re=/^[\s#>*_]*\[?\s*(HEADLINE|VALUE|FRICTION|ACTIONS|SIGNAL|FOCUS)\s*\]?[\s*_]*:?[\s*_]*(.*)$/i;
+  String(t||'').split(/\r?\n/).forEach(function(l){var m=l.match(re);if(m&&(/\]/.test(l)||/^[\s#>*_]*(HEADLINE|VALUE|FRICTION|ACTIONS|SIGNAL|FOCUS)[\s*_]*:?/i.test(l))){curS=m[1].toUpperCase();sec[curS]=sec[curS]||[];if(m[2].trim())sec[curS].push(m[2]);return;}if(curS)sec[curS].push(l);});
+  var clean=function(x){return String(x).replace(/\*\*|__/g,'').replace(/^\s*(?:[-*•·–]|\d+[.)])\s*/,'').trim();},items=function(k){return (sec[k]||[]).map(clean).filter(Boolean);};
+  var out={found:Object.keys(sec)};
+  if(sec.HEADLINE)out.head=items('HEADLINE').join(' ');
+  if(sec.VALUE)out.value=items('VALUE').slice(0,6);
+  if(sec.FRICTION)out.friction=items('FRICTION').slice(0,6);
+  if(sec.ACTIONS)out.acts=items('ACTIONS').slice(0,3).map(function(x){var m=x.split(/\s+\|\s+|\s*\|\s*|\s+[–—-]\s+|:\s+/);return {t:(m[0]||'').trim(),b:m.slice(1).join(' ').trim()};});
+  if(sec.SIGNAL)out.signal=items('SIGNAL').join(' ');
+  if(sec.FOCUS)out.focus=items('FOCUS').join(' | ').split(/\s*\|\s*|\s*•\s*|\s*;\s*/).map(function(x){return x.trim();}).filter(Boolean).slice(0,3);
+  return out;}
+function cpPreview(){var P=cpParse($('#cpAns').value),box=$('#cpMap');CP.parsed=null;$('#cpApply').disabled=true;
+  if(!$('#cpAns').value.trim()){box.innerHTML='';return;}
+  if(!P.found.length){box.innerHTML='<div class="cpmap"><span class="miss" style="grid-column:1/-1">No sections found. Make sure you copied Copilot\u2019s whole answer, with the [HEADLINE], [VALUE] … labels.</span></div>';return;}
+  var row=function(k,lab,v){return '<span class="k">'+lab+'</span><span class="v">'+(v==null?'<span class="miss">Missing, left as it is</span>':esc(v))+'</span>';};
+  box.innerHTML='<div class="cpmap">'+row('HEADLINE','Sentiment headline',P.head)+row('VALUE','What customers value',P.value&&P.value.join('\n'))+row('FRICTION','Key friction themes',P.friction&&P.friction.join('\n'))+
+    row('ACTIONS','Priority actions',P.acts&&P.acts.map(function(a,i){return '0'+(i+1)+' '+a.t+(a.b?' \u2014 '+a.b:'');}).join('\n'))+row('SIGNAL','Weekly signal',P.signal)+row('FOCUS','Customer focus banner',P.focus&&P.focus.join(' \u2022 '))+'</div>';
+  CP.parsed=P;$('#cpApply').disabled=false;}
+function cpApply(){var P=CP.parsed;if(!P)return;var c=cur.csat=cur.csat||{},n=0;
+  if(P.head!=null){c.head=P.head;n++;}if(P.value){c.value=P.value.join('\n');n++;}if(P.friction){c.friction=P.friction.join('\n');n++;}
+  if(P.acts){c.acts=[0,1,2].map(function(i){return P.acts[i]||{t:'',b:''};});n++;}if(P.signal!=null){c.signal=P.signal;n++;}if(P.focus){c.focus=[0,1,2].map(function(i){return P.focus[i]||'';});n++;}
+  delete c.sample;markDirty();var y=window.scrollY;renderAll();window.scrollTo(0,y);
+  var miss=CP_SECS.filter(function(k){return P.found.indexOf(k)<0;});
+  toast('Filled '+n+' of 6 sections on the CSAT slide'+(miss.length?'. Missing: '+miss.join(', ').toLowerCase():''));}
+(function(){var ta=$('#cpDrop'),inp=$('#cpFile');
+  var file=function(f){if(!f)return;var xl=/\.xls[xm]?$/i.test(f.name),r=new FileReader();
+    if(/\.xls$/i.test(f.name)){toast('Save it as .xlsx or CSV first, or copy and paste the sheet.');return;}
+    r.onload=function(){if(xl)cpGridXlsx(r.result).then(function(g){cpLoad(g,f.name);},function(e){toast('Couldn\u2019t read that Excel file: '+e.message);});else cpLoad(cpGridText(String(r.result||'')),f.name);};
+    if(xl)r.readAsArrayBuffer(f);else r.readAsText(f);};
+  ta.addEventListener('paste',function(e){var t=(e.clipboardData||window.clipboardData).getData('text');if(t){e.preventDefault();ta.value='';cpLoad(cpGridText(t),'');}});
+  ta.addEventListener('dragover',function(e){e.preventDefault();ta.classList.add('over');});ta.addEventListener('dragleave',function(){ta.classList.remove('over');});
+  ta.addEventListener('drop',function(e){e.preventDefault();ta.classList.remove('over');var f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)file(f);else{var t=e.dataTransfer.getData('text');if(t)cpLoad(cpGridText(t),'');}});
+  ta.addEventListener('input',function(e){e.stopPropagation();},true);
+  inp.addEventListener('change',function(){var f=inp.files&&inp.files[0];inp.value='';file(f);});
+  $('#cpAns').addEventListener('input',function(e){e.stopPropagation();clearTimeout(cpPreview._t);cpPreview._t=setTimeout(cpPreview,250);},true);
+  $('#cpShow').addEventListener('click',function(){var b=$('#cpPrev');b.hidden=!b.hidden;this.textContent=b.hidden?'Show table':'Hide table';});
+  $('#cpClear').addEventListener('click',function(){CP={rows:null,file:'',parsed:null};$('#cpAns').value='';$('#cpMap').innerHTML='';$('#cpApply').disabled=true;renderCp();});
+  $('#cpCsv').addEventListener('click',function(){var q=function(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+    var csv='CSAT Group,Comment\n'+(CP.rows||[]).map(function(r){return q(r.g)+','+q(r.c);}).join('\n')+'\n',blob=new Blob(['\ufeff'+csv],{type:'text/csv'}),u=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=u;a.download='CSAT_comments_'+cur.week+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);});
+  $('#cpCopy').addEventListener('click',function(){if(CP.rows&&CP.rows.length)cpCopyText(cpFull(),'Copied the prompt and '+CP.rows.length+' comments. Paste into Copilot.');});
+  $('#cpCopyP').addEventListener('click',function(){cpCopyText(CP_PROMPT+'\n\nThe CSAT comments are in the attached file (columns: CSAT Group, Comment).','Copied the prompt. Paste into Copilot and attach the table.');});
+  $('#cpApply').addEventListener('click',cpApply);
+  renderCp();})();
 function fillExtra(){
   $$('[data-x]').forEach(function(el){var v=getPath(cur,el.dataset.x);if(el.tagName==='SELECT')el.value=v||'neg';else el.value=v==null?'':v;});
   aplNaSync();renderAgents();updateCauseList();renderWeekTables();renderCohortGrid();renderCauseGrid();renderQai();$$('.cwk').forEach(function(el){el.textContent=fmtXl(cur.week);});updateChecks();
