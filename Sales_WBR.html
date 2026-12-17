@@ -762,6 +762,7 @@ table.cut td.n,table.cut th.n{text-align:right}
       <span class="tb-wk">Editing <b id="abWeek">—</b></span>
       <span class="pill" id="status">Not saved yet</span>
       <button class="btn sm" id="loadPrev" title="Bring every week from a previously saved pack into this file">Load previous pack</button><input type="file" id="loadFile" accept=".html,.htm,text/html" hidden>
+      <button class="btn sm" id="howtoBtn" type="button" title="Watch the step-by-step guide">▶ How-to guide</button>
       <button class="btn sm" id="quickView" title="View the latest week">View latest →</button>
       <button class="btn sm" id="pptBtn2">Export PowerPoint</button>
       <button class="pill lkpill" id="lockPill" title="Change the passphrase">🔓 Not locked yet</button>
@@ -780,7 +781,7 @@ table.cut td.n,table.cut th.n{text-align:right}
     </div>
 
     <details class="card howto" id="howto" open>
-      <summary>How this works · next steps</summary>
+      <summary>How this works · next steps <button type="button" class="btn sm" onclick="event.preventDefault();document.getElementById('howtoBtn').click();" style="margin-left:10px">▶ Watch the guide</button></summary>
       <ol class="steps">
         <li><div><b>Starting from a new copy of this file?</b> Click "Load previous pack" at the top and pick last week's saved file. Every week, setting and custom slide comes across, and the file keeps its passphrase.<div class="note">Locked files ask for the team passphrase or your master password. Nothing leaves your computer.</div></div></li>
         <li><div><b>Add the new week.</b> Pick "Add next week" in the week list. Targets carry over from last week.<div class="note">You can also copy the row from the "Sales wtd" sheet and paste it below the history table.</div></div></li>
@@ -1151,6 +1152,363 @@ table.cut td.n,table.cut th.n{text-align:right}
     </div>
   </div>
 </div>
+
+<div id="howtoOv" hidden style="position:fixed;inset:0;z-index:95;background:rgba(13,9,18,.92);display:grid;grid-template-rows:auto 1fr;padding:12px">
+  <div style="display:flex;justify-content:flex-end"><button class="btn sm" id="howtoX" type="button" style="background:#fff">✕ Close guide</button></div>
+  <iframe id="howtoFr" title="WBR how-to guide" style="width:100%;height:100%;border:0;border-radius:12px;background:#0d0912"></iframe>
+</div>
+<template id="howtoTpl"><style>
+:root{--p:#4b2a70;--p2:#5d3787;--ink:#2b2233;--mut:#6b6176;--line:#e3dde9;--soft:#efe9f6;--bg:#0d0912;
+  --auto:#1f9a5a;--autoS:#e3f5ea;--drop:#2f6fb0;--dropS:#e3eef9;--type:#c27a06;--typeS:#fdf1dc;
+  --head:'Aptos Display',Aptos,'Segoe UI Variable Display','Segoe UI',Calibri,sans-serif;--sans:Calibri,Carlito,'Segoe UI',system-ui,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:#fff;font:15px/1.45 var(--sans);display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
+/* top bar */
+.hg-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;background:#0d0912;border-bottom:1px solid rgba(255,255,255,.08)}
+.hg-top h1{margin:0;font:700 17px var(--head);letter-spacing:.01em}.hg-top h1 span{opacity:.55;font-weight:400}
+.hg-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px}
+.hg-leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+/* stage */
+.hg-wrap{display:grid;place-items:center;min-height:0;padding:10px}
+.hg-stage{position:relative;width:min(100%,calc((100vh - 140px)*16/9));aspect-ratio:16/9;container-type:inline-size;background:#f3f2f6;color:var(--ink);border-radius:10px;overflow:hidden;box-shadow:0 0 80px rgba(0,0,0,.6)}
+.sc{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .6s ease}
+.sc.on{opacity:1;pointer-events:auto}
+.sc-h{position:absolute;left:4cqw;top:3cqw;right:4cqw;display:flex;align-items:baseline;gap:1.4cqw}
+.sc-n{font:700 1.3cqw var(--sans);color:#fff;background:var(--p);border-radius:2cqw;padding:.3cqw 1cqw;white-space:nowrap}
+.sc-t{font:700 3.2cqw/1.1 var(--head);color:var(--p)}
+.sc-s{position:absolute;left:4cqw;right:4cqw;top:8.6cqw;font-size:1.45cqw;color:var(--mut)}
+.cap{position:absolute;left:4cqw;right:4cqw;bottom:2.4cqw;background:rgba(43,34,51,.92);color:#fff;border-radius:1cqw;padding:1cqw 1.6cqw;font-size:1.45cqw;line-height:1.4;opacity:0;transform:translateY(1cqw)}
+.on .cap{animation:up .6s ease forwards;animation-delay:var(--d,1s)}
+/* building blocks */
+.card{position:absolute;background:#fff;border:.1cqw solid var(--line);border-radius:1cqw;box-shadow:0 .3cqw 1.4cqw rgba(40,20,60,.08);padding:1.2cqw 1.4cqw}
+.card h4{margin:0 0 .7cqw;font:700 1.35cqw var(--head);color:var(--p)}
+.fld{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.8cqw;border:.1cqw solid var(--line);border-radius:.6cqw;padding:.55cqw .8cqw;margin-bottom:.55cqw;font-size:1.15cqw;background:#fbfafc}
+.fld b{font-weight:700;font-variant-numeric:tabular-nums}
+.fld .v{min-width:5cqw;text-align:right;color:var(--ink)}
+.tag{display:inline-block;font-size:.85cqw;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:1cqw;padding:.15cqw .7cqw;white-space:nowrap}
+.t-auto{background:var(--autoS);color:var(--auto)}.t-drop{background:var(--dropS);color:var(--drop)}.t-type{background:var(--typeS);color:var(--type)}
+.fld.auto{border-color:#bfe5cf;background:#f4fbf7}.fld.type{border-color:#f0d9a8;background:#fffaf0}
+.drop{position:absolute;border:.2cqw dashed #a9c6e6;background:var(--dropS);border-radius:1cqw;display:grid;place-items:center;text-align:center;color:var(--drop);font-size:1.2cqw;font-weight:700}
+.file{position:absolute;width:7cqw;height:8.6cqw;background:#fff;border:.15cqw solid #1d6f42;border-radius:.6cqw;box-shadow:0 .5cqw 1.4cqw rgba(0,0,0,.2);display:grid;place-items:center;font-size:.95cqw;font-weight:700;color:#1d6f42;text-align:center;padding:.4cqw;opacity:0}
+.file::before{content:'X';position:absolute;left:-.15cqw;top:-.15cqw;width:2.6cqw;height:2.6cqw;background:#1d6f42;color:#fff;border-radius:.5cqw 0 .5cqw 0;display:grid;place-items:center;font-size:1.3cqw}
+.on .file{animation:fly 1.6s cubic-bezier(.3,.7,.3,1) forwards;animation-delay:var(--d,.6s)}
+@keyframes fly{0%{opacity:0;transform:translate(var(--fx,-18cqw),var(--fy,-4cqw)) rotate(-12deg)}25%{opacity:1}80%{opacity:1;transform:none}100%{opacity:0;transform:scale(.6)}}
+.ok{position:absolute;font-size:1.15cqw;font-weight:700;color:var(--auto);opacity:0}
+.on .ok{animation:fin .5s ease forwards;animation-delay:var(--d,2s)}
+.pop{opacity:0;transform:scale(.92)}.on .pop{animation:popin .55s cubic-bezier(.2,.9,.3,1.2) forwards;animation-delay:var(--d,0s)}
+.fade{opacity:0}.on .fade{animation:fin .7s ease forwards;animation-delay:var(--d,0s)}
+.on .fill{animation:flash 1s ease forwards;animation-delay:var(--d,0s)}
+@keyframes flash{0%{background:#fbfafc}30%{background:#c9efd9}100%{background:#f4fbf7}}
+.arrow{position:absolute;height:.35cqw;background:var(--auto);transform-origin:left center;transform:scaleX(0);border-radius:1cqw}
+.arrow::after{content:'';position:absolute;right:-.4cqw;top:-.55cqw;border-left:1.1cqw solid var(--auto);border-top:.72cqw solid transparent;border-bottom:.72cqw solid transparent}
+.on .arrow{animation:grow .7s ease forwards;animation-delay:var(--d,1s)}
+@keyframes grow{to{transform:scaleX(1)}}
+@keyframes up{to{opacity:1;transform:none}}@keyframes fin{to{opacity:1}}@keyframes popin{to{opacity:1;transform:none}}
+.cursor{position:absolute;width:2.2cqw;height:2.2cqw;opacity:0;z-index:5;filter:drop-shadow(0 .2cqw .3cqw rgba(0,0,0,.35))}
+.cursor::before{content:'';position:absolute;inset:0;background:#fff;clip-path:polygon(0 0,0 85%,26% 64%,44% 100%,58% 94%,40% 58%,74% 58%);border:0}
+.cursor::after{content:'';position:absolute;inset:.18cqw;background:#2b2233;clip-path:polygon(0 0,0 80%,25% 60%,43% 95%,54% 90%,37% 55%,68% 55%)}
+.on .cursor{animation:mv var(--cd,2.4s) ease-in-out forwards;animation-delay:var(--d,.4s)}
+@keyframes mv{0%{opacity:0;transform:translate(var(--cx0),var(--cy0))}15%{opacity:1}85%{opacity:1;transform:translate(var(--cx1),var(--cy1))}92%{transform:translate(var(--cx1),var(--cy1)) scale(.85)}100%{opacity:1;transform:translate(var(--cx1),var(--cy1))}}
+.btn{display:inline-block;border:.1cqw solid var(--line);background:#fff;border-radius:.7cqw;padding:.5cqw 1.1cqw;font-size:1.1cqw;font-weight:600;color:var(--ink)}
+.btn.pr{background:var(--p);border-color:var(--p);color:#fff}
+.mini{font-size:1.2cqw;color:var(--mut);line-height:1.4}
+table.mt{width:100%;border-collapse:collapse;font-size:1.02cqw}
+table.mt th{background:var(--p);color:#fff;text-align:left;padding:.4cqw .6cqw;font-weight:600}
+table.mt td{padding:.35cqw .6cqw;border-bottom:.08cqw solid var(--line)}
+.typed::after{content:'|';animation:blink 1s step-end infinite;color:var(--p);margin-left:.1cqw}
+@keyframes blink{50%{opacity:0}}
+.big{font:700 5cqw/1 var(--head);color:var(--p)}
+.legend3{display:grid;grid-template-columns:repeat(3,1fr);gap:1.6cqw}
+.legend3 .card{position:static}
+.lg-ic{width:4cqw;height:4cqw;border-radius:1cqw;display:grid;place-items:center;font-size:2cqw;font-weight:700;margin-bottom:.8cqw}
+.sum{position:absolute;left:4cqw;right:4cqw;top:8.8cqw;bottom:2.4cqw;display:grid;grid-template-columns:1fr 1fr;gap:1.4cqw}
+.sum .card{position:static;overflow:hidden}
+.sum ul{margin:0;padding-left:1.6cqw;font-size:1.5cqw;line-height:1.55}.sum ul li{margin-bottom:.5cqw}.sum .card h4{font-size:1.7cqw}
+.pill{position:absolute;font-size:1cqw;font-weight:700;border-radius:2cqw;padding:.25cqw .9cqw}
+.p-ok{background:#e3f5ea;color:#16703f}.p-w{background:#fdf1dc;color:#9a6200}
+/* controls */
+.hg-ctl{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#0d0912;border-top:1px solid rgba(255,255,255,.08)}
+.hg-ctl button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:9px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+.hg-ctl button:hover{background:rgba(255,255,255,.22)}
+.hg-bar{flex:1;display:flex;gap:4px;align-items:center}
+.hg-bar i{flex:1;height:6px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden;cursor:pointer;position:relative}
+.hg-bar i b{position:absolute;inset:0;width:0;background:#fff;border-radius:inherit}
+.hg-bar i.done b{width:100%}
+.hg-ch{font-size:12.5px;color:rgba(255,255,255,.75);min-width:180px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:700px){.hg-leg{display:none}.hg-ch{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}}
+</style>
+<div class="hg-top"><h1>Sales WBR · how-to guide <span>· a weekly walkthrough</span></h1>
+  <div class="hg-leg"><span><i style="background:var(--auto)"></i>Filled from a file</span><span><i style="background:var(--drop)"></i>You drop or paste a file</span><span><i style="background:var(--type)"></i>You type it in</span></div></div>
+
+<div class="hg-wrap"><div class="hg-stage" id="stage">
+
+<!-- 0 intro -->
+<section class="sc" data-t="Welcome" data-s="9">
+  <div class="sc-h"><span class="sc-n">START</span><span class="sc-t">Building the weekly pack</span></div>
+  <div class="sc-s">Every week you do three kinds of thing. Watch for these colours throughout the guide.</div>
+  <div class="legend3" style="position:absolute;left:4cqw;right:4cqw;top:15cqw">
+    <div class="card pop" style="--d:.4s"><div class="lg-ic" style="background:var(--dropS);color:var(--drop)">⤓</div><h4 style="color:var(--drop)">Drop or paste a file</h4><div class="mini">The Staysure and Avanti agent reports, the CSAT extract and the discount export. You add the file; the builder reads it.</div></div>
+    <div class="card pop" style="--d:.9s"><div class="lg-ic" style="background:var(--autoS);color:var(--auto)">✓</div><h4 style="color:var(--auto)">Filled from the file</h4><div class="mini">Numbers the builder works out and puts in the right boxes for you: KPIs, conversions, AHT, RAG split, CSAT counts and more.</div></div>
+    <div class="card pop" style="--d:1.4s"><div class="lg-ic" style="background:var(--typeS);color:var(--type)">✎</div><h4 style="color:var(--type)">Type it in</h4><div class="mini">Figures that aren't in any file, and your commentary. The builder shows which boxes still need you.</div></div>
+  </div>
+  <div class="cap" style="--d:2.2s">Once the agent lookup is set up, most of the week's numbers come from three files. Use ‹ › or the arrow keys to move between steps, and Space to pause.</div>
+</section>
+
+<!-- 1 open -->
+<section class="sc" data-t="Open last week's file" data-s="10">
+  <div class="sc-h"><span class="sc-n">STEP 1</span><span class="sc-t">Open last week's file</span></div>
+  <div class="sc-s">Always start from the newest saved file. It holds every week so far.</div>
+  <div class="card pop" style="left:8cqw;top:15cqw;width:36cqw;--d:.3s;text-align:center">
+    <div style="font-size:3cqw">🔒</div><h4 style="text-align:center">Sales WBR · w/c 07-Dec-26</h4><div class="mini" style="margin-bottom:1cqw">This file is locked. Enter the passphrase to open it.</div>
+    <div class="fld type" style="grid-template-columns:1fr"><span class="typed" data-type="••••••••••••••" data-d="1.4"></span></div>
+    <div class="btn pr" style="width:100%;text-align:center">Unlock</div>
+    <div style="margin-top:.8cqw"><span class="tag t-type">You type the passphrase</span></div>
+  </div>
+  <div class="card pop" style="left:52cqw;top:15cqw;width:40cqw;--d:2.6s">
+    <h4>Starting from a new copy of the builder?</h4>
+    <div class="mini" style="margin-bottom:.9cqw">Click <b>Load previous pack</b> at the top and pick last week's file. Every week, the agent lookup and your custom slides come across, and the file keeps its lock.</div>
+    <span class="btn">Load previous pack</span> <span class="tag t-drop" style="margin-left:.6cqw">You pick the file</span>
+  </div>
+  <div class="cap" style="--d:4s">The team passphrase works for 14 days. Your master password always works and is the only way to set a new team passphrase.</div>
+</section>
+
+<!-- 2 add week -->
+<section class="sc" data-t="Add the new week" data-s="9">
+  <div class="sc-h"><span class="sc-n">STEP 2</span><span class="sc-t">Add the new week</span></div>
+  <div class="sc-s">In the <b>Week</b> section, pick “Add next week”.</div>
+  <div class="card pop" style="left:8cqw;top:15cqw;width:44cqw;--d:.3s">
+    <h4>Week</h4>
+    <div class="fld"><span>Week to edit</span><b class="v typed" data-type="+ Add next week (14-Dec-26)" data-d="1"></b></div>
+    <div class="fld auto fill" style="--d:3s"><span>Targets</span><span class="tag t-auto">Copied from last week</span></div>
+  </div>
+  <div class="cursor" style="left:0;top:0;--cx0:70cqw;--cy0:40cqw;--cx1:40cqw;--cy1:21cqw;--d:.2s"></div>
+  <div class="card pop" style="left:58cqw;top:15cqw;width:34cqw;--d:2.6s">
+    <h4>What happens</h4><div class="mini">A new, empty week is added and every KPI target carries over. Change a target only if it has moved.</div>
+  </div>
+  <div class="cap" style="--d:3.6s">Everything you enter from here on is for the week shown at the top: “Editing week commencing …”.</div>
+</section>
+
+<!-- 3 lookup -->
+<section class="sc" data-t="Agent lookup (once)" data-s="11">
+  <div class="sc-h"><span class="sc-n">STEP 3</span><span class="sc-t">Agent lookup · only when it changes</span></div>
+  <div class="sc-s">In <b>Agent data</b>, the lookup tells the builder each agent's AHT group and conversions group. It's saved in the file.</div>
+  <div class="drop" style="left:8cqw;top:15cqw;width:34cqw;height:12cqw">Paste the lookup table here<br>or drop the CSV</div>
+  <div class="file" style="left:21cqw;top:16.5cqw;--d:.6s">Agent<br>lookup</div>
+  <div class="ok" style="left:8cqw;top:28cqw;--d:2.2s">✓ Lookup saved: 142 agents</div>
+  <div class="card pop" style="left:48cqw;top:15cqw;width:44cqw;--d:1.8s">
+    <table class="mt"><tr><th>ID</th><th>AHT group</th><th>Conversions group</th></tr>
+      <tr><td>100000</td><td>BAU</td><td>BAU</td></tr><tr><td>100003</td><td>Gradbay</td><td>Gradbay</td></tr><tr><td>100006</td><td>Gradbay</td><td>Onboarding Revolution</td></tr><tr><td>…</td><td></td><td></td></tr></table>
+    <div style="margin-top:.8cqw"><span class="tag t-drop">You drop it once</span> <span class="tag t-type">Update for starters and leavers</span></div>
+  </div>
+  <div class="cap" style="--d:3.4s">You only do this when agents join or leave. Use <b>Download lookup (CSV)</b> to get the current list back out to edit.</div>
+</section>
+
+<!-- 4 agent reports -->
+<section class="sc" data-t="Drop the agent reports" data-s="13">
+  <div class="sc-h"><span class="sc-n">STEP 4</span><span class="sc-t">Drop the Staysure and Avanti agent reports</span></div>
+  <div class="sc-s">The Inbound Sales agent report, once per brand. This one drop fills six parts of the pack.</div>
+  <div class="drop" style="left:5cqw;top:14.5cqw;width:20cqw;height:9cqw">Staysure file</div>
+  <div class="drop" style="left:5cqw;top:25.5cqw;width:20cqw;height:9cqw">Avanti file</div>
+  <div class="file" style="left:11.5cqw;top:14.7cqw;--d:.5s">Inbound<br>Sales STS</div>
+  <div class="file" style="left:11.5cqw;top:25.7cqw;--d:1.3s">Inbound<br>Sales AVT</div>
+  <div class="arrow" style="left:26cqw;top:24.5cqw;width:9cqw;--d:2.6s"></div>
+  <div class="card pop" style="left:37cqw;top:13.5cqw;width:56cqw;--d:2.9s;padding:1cqw 1.2cqw">
+    <div class="fld auto fill" style="--d:3.2s"><span>KPIs · CTS, CTS STS, CTS AVT, AHT</span><span class="tag t-auto">Filled</span></div>
+    <div class="fld auto fill" style="--d:3.6s"><span>Conversions WoW · CTS, CTQ, QTS by brand</span><span class="tag t-auto">Filled</span></div>
+    <div class="fld auto fill" style="--d:4s"><span>AHT · Staysure, Avanti and overall</span><span class="tag t-auto">Filled</span></div>
+    <div class="fld auto fill" style="--d:4.4s"><span>AHT RAG split · %, BAU / Gradbay, avg AHT per bucket</span><span class="tag t-auto">Filled</span></div>
+    <div class="fld auto fill" style="--d:4.8s"><span>Cohort table · CTS and AHT per group</span><span class="tag t-auto">Filled</span></div>
+    <div class="fld auto fill" style="--d:5.2s"><span>Vulnerable customers · calls handled</span><span class="tag t-auto">Filled</span></div>
+  </div>
+  <div class="cap" style="--d:6s">AHT = total handle time (AHT × calls) ÷ total calls. CTQ = quotes ÷ calls, QTS = sales ÷ quotes, CTS = sales ÷ calls, all from the counts.</div>
+</section>
+
+<!-- 5 unmapped -->
+<section class="sc" data-t="Agents not in the lookup" data-s="10">
+  <div class="sc-h"><span class="sc-n">STEP 4b</span><span class="sc-t">Agents not in the lookup</span></div>
+  <div class="sc-s">Anyone in the report who isn't mapped isn't used in any figure. A pop-up lists them.</div>
+  <div class="card pop" style="left:8cqw;top:14.5cqw;width:84cqw;--d:.4s">
+    <h4>Agents not in the lookup</h4>
+    <table class="mt"><tr><th>ID</th><th>Name</th><th>Brand</th><th>Calls</th><th>AHT group</th><th>Conversions group</th><th>Ignore</th></tr>
+      <tr><td>200000</td><td>New Starter 1</td><td>Avanti</td><td>30</td><td><span class="typed" data-type="Gradbay" data-d="2"></span></td><td><span class="typed" data-type="Onboarding Revolution" data-d="3"></span></td><td>☐</td></tr>
+      <tr><td>100019</td><td>Leaver</td><td>Staysure</td><td>12</td><td></td><td></td><td>☑</td></tr></table>
+    <div style="margin-top:1cqw;display:flex;gap:.8cqw;align-items:center"><span class="btn">Copy list</span><span class="btn">Ignore all</span><span class="btn">Decide later</span><span class="btn pr">Save mapping</span><span class="tag t-type" style="margin-left:auto">You map or ignore</span></div>
+  </div>
+  <div class="cap" style="--d:4.4s">Mapping someone adds them to the lookup and recalculates straight away. Ignored agents are remembered, so you aren't asked again.</div>
+</section>
+
+<!-- 6 KPIs -->
+<section class="sc" data-t="KPIs" data-s="11">
+  <div class="sc-h"><span class="sc-n">STEP 5</span><span class="sc-t">KPIs · fill in the rest</span></div>
+  <div class="sc-s">Four KPIs come from the agent reports. Type in the other four, and write a line of commentary for each.</div>
+  <div class="card pop" style="left:5cqw;top:14.5cqw;width:43cqw;--d:.3s">
+    <h4>From the agent reports</h4>
+    <div class="fld auto fill" style="--d:.8s"><span>CTS</span><b class="v">43.2%</b></div>
+    <div class="fld auto fill" style="--d:1s"><span>CTS STS</span><b class="v">43.5%</b></div>
+    <div class="fld auto fill" style="--d:1.2s"><span>CTS AVT</span><b class="v">41.8%</b></div>
+    <div class="fld auto fill" style="--d:1.4s"><span>AHT</span><b class="v">1,532</b></div>
+  </div>
+  <div class="card pop" style="left:52cqw;top:14.5cqw;width:43cqw;--d:1.8s">
+    <h4>You type these in</h4>
+    <div class="fld type"><span>CSAT</span><b class="v typed" data-type="74.2%" data-d="2.3"></b></div>
+    <div class="fld type"><span>NPS</span><b class="v typed" data-type="13" data-d="3.1"></b></div>
+    <div class="fld type"><span>Pass Rate</span><b class="v typed" data-type="82.6%" data-d="3.7"></b></div>
+    <div class="fld type"><span>Hours Delivered</span><b class="v typed" data-type="2,770" data-d="4.5"></b></div>
+  </div>
+  <div class="cap" style="--d:5.4s">Commentary goes under each KPI card. The coloured dot shows on target (green), close (amber) or below (red) as you type.</div>
+</section>
+
+<!-- 7 CSAT -->
+<section class="sc" data-t="CSAT & Copilot" data-s="14">
+  <div class="sc-h"><span class="sc-n">STEP 6</span><span class="sc-t">CSAT · extract, Copilot, apply</span></div>
+  <div class="sc-s">Drop the CSAT extract. The counts fill in, and the comments become a Copilot prompt.</div>
+  <div class="drop" style="left:4cqw;top:14.5cqw;width:22cqw;height:10cqw">CSAT extract<br>(.xlsx or paste)</div>
+  <div class="file" style="left:11.5cqw;top:15.2cqw;--d:.5s">CSAT<br>extract</div>
+  <div class="card pop" style="left:4cqw;top:27cqw;width:22cqw;--d:2s">
+    <div class="fld auto fill" style="--d:2.3s"><span>Responses</span><b class="v">37</b></div>
+    <div class="fld auto fill" style="--d:2.5s"><span>Satisfied</span><b class="v">16</b></div>
+    <div class="fld auto fill" style="--d:2.7s"><span>Neutral</span><b class="v">11</b></div>
+    <div class="fld auto fill" style="--d:2.9s"><span>Dissatisfied</span><b class="v">10</b></div>
+  </div>
+  <div class="card pop" style="left:29cqw;top:14.5cqw;width:30cqw;--d:3.4s">
+    <h4>② Copy for Copilot</h4><div class="mini" style="margin-bottom:.7cqw">Prompt + CSAT Group / Comment table, ready to paste into Copilot.</div><span class="btn pr">Copy for Copilot</span>
+    <h4 style="margin-top:1.4cqw">③ Paste Copilot's answer</h4><div class="mini">Select Copilot's whole reply, press Ctrl+C and paste it in.</div>
+    <div style="margin-top:.6cqw"><span class="tag t-drop">You paste</span></div>
+  </div>
+  <div class="card pop" style="left:62cqw;top:14.5cqw;width:34cqw;--d:5.6s">
+    <h4>Apply to the CSAT slide</h4>
+    <div class="fld auto fill" style="--d:6s"><span>Sentiment headline</span><span class="tag t-auto">Filled</span></div>
+    <div class="fld auto fill" style="--d:6.2s"><span>What customers value</span><span class="tag t-auto">Filled</span></div>
+    <div class="fld auto fill" style="--d:6.4s"><span>Key friction themes</span><span class="tag t-auto">Filled</span></div>
+    <div class="fld auto fill" style="--d:6.6s"><span>3 priority actions</span><span class="tag t-auto">Filled</span></div>
+    <div class="fld auto fill" style="--d:6.8s"><span>Weekly signal, focus banner</span><span class="tag t-auto">Filled</span></div>
+    <div class="fld type"><span>Average score %</span><span class="tag t-type">From your cards</span></div>
+  </div>
+  <div class="cap" style="--d:7.6s">Merged Agent and CSAT Group cells are filled down for you. Check the preview before you click Apply, and edit anything afterwards.</div>
+</section>
+
+<!-- 8 discounts -->
+<section class="sc" data-t="Discounts" data-s="10">
+  <div class="sc-h"><span class="sc-n">STEP 7</span><span class="sc-t">Discounts · Tableau export</span></div>
+  <div class="sc-s">Paste or drop the Discount Checking export (one row per policy).</div>
+  <div class="drop" style="left:6cqw;top:15cqw;width:28cqw;height:12cqw">Paste or drop<br>the CSV export</div>
+  <div class="file" style="left:16.5cqw;top:16.6cqw;--d:.5s">Discount<br>export</div>
+  <div class="card pop" style="left:40cqw;top:15cqw;width:54cqw;--d:2s">
+    <div class="fld auto fill" style="--d:2.3s"><span>Weekly trends · discount rate, value, exceptions by day</span><span class="tag t-auto">Filled</span></div>
+    <div class="fld auto fill" style="--d:2.6s"><span>Agents with high double-discount exceptions</span><span class="tag t-auto">Filled</span></div>
+    <div class="fld auto fill" style="--d:2.9s"><span>Key results</span><span class="tag t-auto">Draft from data</span></div>
+    <div class="fld type"><span>Trends commentary and action plan</span><span class="tag t-type">You type</span></div>
+  </div>
+  <div class="cap" style="--d:3.8s">Set the cut-off for “high” (2+ exceptions by default) under the export box. Tick “Hide agent names” to show Agent 1, 2, 3 on the slides.</div>
+</section>
+
+<!-- 9 manual weekly -->
+<section class="sc" data-t="Weekly typed sections" data-s="12">
+  <div class="sc-h"><span class="sc-n">STEP 8</span><span class="sc-t">Sections you type in each week</span></div>
+  <div class="sc-s">These figures aren't in a file yet. Each section's pill turns green when its slide is ready.</div>
+  <div class="sum" style="top:13.5cqw;bottom:9.5cqw">
+    <div class="card pop" style="--d:.3s"><h4>Type in</h4><ul>
+      <li><b>QA</b>: non-compliant calls, coaching, SLA, failure categories, plan</li>
+      <li><b>Agent errors</b>: weekly count + commentary</li>
+      <li><b>Vulnerable</b>: daily VC counts (calls handled come from the agent reports)</li>
+      <li><b>Complaints</b>: weekly counts by brand, reasons, commentary</li>
+      <li><b>LMS</b>: running totals and modules</li></ul></div>
+    <div class="card pop" style="--d:.8s"><h4>Type in</h4><ul>
+      <li><b>QA monitors</b>: outcomes, BAU / Gradbay, fail reasons</li>
+      <li><b>Appeals</b>: calls, appeals, pending. Tick <b>N/A</b> for actions or banner when there's nothing to report</li>
+      <li><b>PTM</b>: CC4 QNB figures, results and plan</li>
+      <li><b>SLOC</b>: outcomes and themes (if included)</li>
+      <li>Commentary boxes on every slide</li></ul></div>
+  </div>
+  <div class="pill p-ok pop" style="left:4cqw;bottom:6.6cqw;--d:1.6s">Slide included</div>
+  <div class="pill p-w pop" style="left:15cqw;bottom:6.6cqw;--d:1.9s">Root causes add to 9, errors = 11</div>
+  <div class="cap" style="--d:2.6s">Leave a section blank and its slide is skipped. Tick “Exclude slide” to leave a filled section out of this week's pack.</div>
+</section>
+
+<!-- 10 monthly + custom -->
+<section class="sc" data-t="Monthly & custom slides" data-s="10">
+  <div class="sc-h"><span class="sc-n">STEP 9</span><span class="sc-t">Monthly sections and custom slides</span></div>
+  <div class="sc-s">Some sections change once a month; custom slides are yours to add.</div>
+  <div class="card pop" style="left:5cqw;top:14.5cqw;width:42cqw;--d:.3s"><h4>Once a month</h4>
+    <div class="fld type"><span>CTC · green / amber / red checks</span><span class="tag t-type">Type</span></div>
+    <div class="fld type"><span>QA individual trends · aligned / total per QA</span><span class="tag t-type">Type</span></div>
+    <div class="mini">Enter them in the first week of the month; every week in that month uses them.</div></div>
+  <div class="card pop" style="left:52cqw;top:14.5cqw;width:43cqw;--d:1.2s"><h4>Custom slides</h4>
+    <div class="mini" style="margin-bottom:.8cqw">Text, two columns, text + image, table, chart (10 types) or photos. They join the slide order before “Thank you”.</div>
+    <span class="btn">+ Add custom slide</span> <span class="tag t-type" style="margin-left:.6cqw">Optional</span></div>
+  <div class="cap" style="--d:2.4s">Under <b>Pack details</b> you can drag slides into a new order or untick any you don't want. The order is saved in the file.</div>
+</section>
+
+<!-- 11 save & view -->
+<section class="sc" data-t="Save, view & send" data-s="12">
+  <div class="sc-h"><span class="sc-n">STEP 10</span><span class="sc-t">Save, view and send</span></div>
+  <div class="sc-s">Three buttons along the top.</div>
+  <div class="card pop" style="left:5cqw;top:15cqw;width:27cqw;--d:.3s;text-align:center"><div style="font-size:2.6cqw">💾</div><h4 style="text-align:center">Save new file</h4><div class="mini">Downloads a new, locked Sales_WBR_week-commencing_….html with every week inside.</div></div>
+  <div class="card pop" style="left:36.5cqw;top:15cqw;width:27cqw;--d:1s;text-align:center"><div style="font-size:2.6cqw">▶</div><h4 style="text-align:center">Submit &amp; view WBR</h4><div class="mini">Plays the pack full screen. Arrow keys move between slides. Print / PDF from there.</div></div>
+  <div class="card pop" style="left:68cqw;top:15cqw;width:27cqw;--d:1.7s;text-align:center"><div style="font-size:2.6cqw">📊</div><h4 style="text-align:center">Export PowerPoint</h4><div class="mini">A .pptx with editable charts and text, in the same slide order.</div></div>
+  <div class="card pop" style="left:5cqw;top:33cqw;width:90cqw;--d:2.6s"><div class="mini"><b>Then:</b> send the new file by email or Teams, replace last week's copy in SharePoint, and send the passphrase <b>separately</b>, never in the same message.</div></div>
+  <div class="cap" style="--d:3.4s">The page can't save itself. If you close it without clicking “Save new file”, this week's entries are lost; a reminder pops up if you try.</div>
+</section>
+
+<!-- 12 summary -->
+<section class="sc" data-t="Cheat sheet" data-s="14">
+  <div class="sc-h"><span class="sc-n">SUMMARY</span><span class="sc-t">Cheat sheet</span></div>
+  <div class="sum">
+    <div class="card pop" style="--d:.2s"><h4 style="color:var(--auto)">From your files</h4><ul>
+      <li><b>Agent reports (STS + AVT)</b> → KPI CTS, CTS STS, CTS AVT, AHT · Conversions WoW · Staysure / Avanti AHT · AHT RAG split · cohort table · VC calls handled</li>
+      <li><b>CSAT extract</b> → responses, Satisfied / Neutral / Dissatisfied · Copilot fills headline, value, friction, actions, signal, focus</li>
+      <li><b>Discount export</b> → trends and high-exception agents slides</li>
+      <li><b>Agent lookup</b> → BAU / Gradbay and conversions groups (once)</li>
+      <li><b>Load previous pack</b> → every earlier week</li></ul></div>
+    <div class="card pop" style="--d:.7s"><h4 style="color:var(--type)">You type</h4><ul>
+      <li>KPIs: CSAT, NPS, Pass Rate, Hours Delivered + commentary</li>
+      <li>CSAT average score %</li>
+      <li>QA, Agent errors, Vulnerable daily counts, Complaints, LMS</li>
+      <li>QA monitors, Appeals (or N/A), PTM, SLOC</li>
+      <li>Monthly: CTC, QA individual trends</li>
+      <li>Commentary, discount action plan, custom slides</li></ul></div>
+  </div>
+</section>
+
+</div></div>
+
+<div class="hg-ctl">
+  <button id="prev" aria-label="Previous step">‹</button><button id="play" aria-label="Pause">❚❚</button><button id="next" aria-label="Next step">›</button>
+  <div class="hg-bar" id="bar"></div>
+  <div class="hg-ch" id="ch"></div>
+  <button id="again">Replay</button>
+</div>
+
+<script>
+(function(){
+  var sc=[].slice.call(document.querySelectorAll('.sc')),bar=document.getElementById('bar'),ch=document.getElementById('ch'),pb=document.getElementById('play');
+  var i=0,playing=true,t0=0,elapsed=0,raf=0,typers=[];
+  bar.innerHTML=sc.map(function(s,k){return '<i data-k="'+k+'" title="'+s.dataset.t+'"><b></b></i>';}).join('');
+  var segs=[].slice.call(bar.children);
+  function dur(k){return (+sc[k].dataset.s||10)*1000;}
+  function clearTypers(){typers.forEach(clearTimeout);typers=[];}
+  function type(scene){scene.querySelectorAll('[data-type]').forEach(function(el){var txt=el.dataset.type,d=(+el.dataset.d||1)*1000;el.textContent='';el.classList.remove('typed');
+    typers.push(setTimeout(function(){el.classList.add('typed');var n=0;(function step(){el.textContent=txt.slice(0,++n);if(n<txt.length)typers.push(setTimeout(step,55));else typers.push(setTimeout(function(){el.classList.remove('typed');},700));})();},d));});}
+  function show(k){if(k<0)k=0;if(k>=sc.length){k=sc.length-1;playing=false;}i=k;clearTypers();
+    sc.forEach(function(s,j){s.classList.remove('on');void s.offsetWidth;});sc[k].classList.add('on');
+    segs.forEach(function(s,j){s.classList.toggle('done',j<k);s.firstChild.style.width=j<k?'100%':'0';});
+    ch.textContent=(k+1)+' / '+sc.length+' · '+sc[k].dataset.t;elapsed=0;t0=performance.now();type(sc[k]);setBtn();}
+  function setBtn(){pb.textContent=playing?'❚❚':'▶';pb.setAttribute('aria-label',playing?'Pause':'Play');
+    sc.forEach(function(s){s.style.setProperty('animation-play-state',playing?'running':'paused');s.querySelectorAll('*').forEach(function(e){e.style.animationPlayState=playing?'running':'paused';});});}
+  function tick(now){raf=requestAnimationFrame(tick);if(!playing){t0=now-elapsed;return;}elapsed=now-t0;var p=Math.min(1,elapsed/dur(i));segs[i].firstChild.style.width=(p*100)+'%';
+    if(p>=1){if(i<sc.length-1)show(i+1);else{playing=false;setBtn();}}}
+  document.getElementById('prev').onclick=function(){show(i-1);};
+  document.getElementById('next').onclick=function(){show(i+1);};
+  document.getElementById('again').onclick=function(){playing=true;show(0);};
+  pb.onclick=function(){playing=!playing;if(playing&&i===sc.length-1&&elapsed>=dur(i))show(0);setBtn();};
+  bar.onclick=function(e){var s=e.target.closest('i');if(s)show(+s.dataset.k);};
+  document.addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();show(i+1);}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();show(i-1);}
+    else if(e.key===' '){e.preventDefault();pb.click();}else if(e.key==='Home')show(0);else if(e.key==='Escape'&&window.parent!==window)window.parent.postMessage('wbr-howto-close','*');});
+  show(0);raf=requestAnimationFrame(tick);
+})();
+</script>
+</template>
 
 <div id="nudge" hidden role="status"><span>You've got unsaved changes. Save a new file so this week's work isn't lost.</span><button class="btn sm primary" id="nudgeSave">Save new file</button><button class="nx" id="nudgeX" aria-label="Dismiss">✕</button></div>
 
@@ -3655,6 +4013,13 @@ function cpApply(){var P=CP.parsed;if(!P)return;var c=cur.csat=cur.csat||{},n=0;
   $('#cpCopyP').addEventListener('click',function(){cpCopyText(CP_PROMPT+'\n\nThe CSAT comments are in the attached file (columns: CSAT Group, Comment).','Copied the prompt. Paste into Copilot and attach the table.');});
   $('#cpApply').addEventListener('click',cpApply);
   renderCp();})();
+
+/* ---- how-to guide (embedded) ---- */
+function howtoOpen(){var fr=$('#howtoFr');fr.srcdoc='<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WBR how-to guide</title></head><body>'+$('#howtoTpl').innerHTML+'</body></html>';$('#howtoOv').hidden=false;setTimeout(function(){try{fr.focus();}catch(e){}},200);}
+function howtoClose(){$('#howtoOv').hidden=true;$('#howtoFr').srcdoc='';}
+$('#howtoBtn').addEventListener('click',howtoOpen);$('#howtoX').addEventListener('click',howtoClose);
+window.addEventListener('message',function(e){if(e.data==='wbr-howto-close')howtoClose();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#howtoOv').hidden)howtoClose();});
 function fillExtra(){
   $$('[data-x]').forEach(function(el){var v=getPath(cur,el.dataset.x);if(el.tagName==='SELECT')el.value=v||'neg';else el.value=v==null?'':v;});
   aplNaSync();renderAgents();updateCauseList();renderWeekTables();renderCohortGrid();renderCauseGrid();renderQai();$$('.cwk').forEach(function(el){el.textContent=fmtXl(cur.week);});updateChecks();
