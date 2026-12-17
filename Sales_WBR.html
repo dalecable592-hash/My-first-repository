@@ -813,7 +813,7 @@ table.cut td.n,table.cut th.n{text-align:right}
       <div class="cpbox">
         <h3>Customer comments → Copilot</h3>
         <p class="hint" style="margin:0">Turns the CSAT extract into a clean CSAT Group / Comment table, gives you a Copilot prompt, then fills the slide from Copilot's answer. The comments stay on your computer and aren't saved in the pack.</p>
-        <div class="cpstep"><b class="n">1</b><b>Add the CSAT extract</b> <span class="hint" style="margin:0">· copy the sheet in Excel and paste it here, or drop or choose the Excel (.xlsx) or CSV file. Merged Agent and CSAT Group cells are filled down for you.</span></div>
+        <div class="cpstep"><b class="n">1</b><b>Add the CSAT extract</b> <span class="hint" style="margin:0">· copy the sheet in Excel and paste it here, or drop or choose the Excel (.xlsx) or CSV file. Merged Agent and CSAT Group cells are filled down, and this week's Responses, Satisfied, Neutral and Dissatisfied are filled in for you.</span></div>
         <textarea class="dropz" id="cpDrop" rows="2" style="margin-top:8px" placeholder="Paste the CSAT extract here (Ctrl+V), or drop the Excel / CSV file"></textarea>
         <div class="agrow"><label class="btn sm" style="cursor:pointer">Choose Excel or CSV file<input type="file" id="cpFile" accept=".xlsx,.xlsm,.csv,.txt,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" hidden></label>
           <button type="button" class="btn sm" id="cpShow" hidden>Show table</button><button type="button" class="btn sm" id="cpCsv" hidden>Download table (CSV)</button><button type="button" class="btn sm danger" id="cpClear" hidden>Clear</button></div>
@@ -3553,7 +3553,11 @@ function cpGridXlsx(buf){if(typeof JSZip==='undefined')return Promise.reject(new
         for(var i=0;i<grid.length;i++){grid[i]=grid[i]||[];for(var j=0;j<grid[i].length;j++)if(grid[i][j]==null)grid[i][j]='';}
         return grid;});});});}
 function cpLoad(grid,file){var T=cpTransform(grid);if(T.err){toast(T.err);return;}
-  CP.rows=T.rows;CP.file=file||'';CP.info=T;renderCp();toast(T.rows.length+' comments ready for Copilot');}
+  CP.rows=T.rows;CP.file=file||'';CP.info=T;
+  /* fill this week's response counts from the extract */
+  var A=T.all,tot=A.Satisfied+A.Neutral+A.Dissatisfied;
+  if(tot){var c=cur.csat=cur.csat||{};c.surveys=tot;c.sat=A.Satisfied;c.neu=A.Neutral;c.dis=A.Dissatisfied;delete c.sample;markDirty();var y=window.scrollY;renderAll();window.scrollTo(0,y);}
+  renderCp();toast((tot?'Filled week commencing '+fmtXl(cur.week)+': '+tot+' responses ('+A.Satisfied+' Satisfied, '+A.Neutral+' Neutral, '+A.Dissatisfied+' Dissatisfied). ':'')+T.rows.length+' comments ready for Copilot');}
 var CP_PROMPT=['You are analysing customer satisfaction (CSAT) survey comments for a travel insurance sales team (Staysure and Avanti). The table below has one row per survey: the CSAT Group (Satisfied, Neutral or Dissatisfied) and the customer\u2019s comment.',
 '',
 'Read every comment and write a summary for a weekly business review slide. Base every point only on what customers actually said. Use plain British English. Do not name customers, agents or policy numbers.',
