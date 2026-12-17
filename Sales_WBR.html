@@ -3731,7 +3731,7 @@ function agRows(text){var clean=function(c){return String(c==null?'':c).replace(
   var rows=[],row=[],c='',q=false;
   for(var i=0;i<t.length;i++){var ch=t[i];
     if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++;}else q=false;}else c+=ch;}
-    else if(ch==='"'&&c==='')q=true;
+    else if(ch==='"'&&c===''&&(function(){for(var k=i+1;k<t.length;k++){if(t[k]==='"'){if(t[k+1]==='"'){k++;continue;}var nx=t[k+1];return nx===undefined||nx===d||nx==='\n'||nx==='\r';}}return false;})())q=true;
     else if(ch===d){row.push(c);c='';}
     else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(c);rows.push(row);row=[];c='';}
     else c+=ch;}
